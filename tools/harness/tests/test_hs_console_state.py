@@ -1,9 +1,9 @@
 """Real syntax allocation, interpretation, collection and saved console ownership."""
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +12,7 @@ from harness import ROOT, enum_with, function, mutated, read, structure
 
 
 def declaration(source, name):
-    return re.search(r"^[^\n]*\b" + re.escape(name) + r"\[.*?^};", source, re.M | re.S).group()
+    return re.search(r"^[^\n]*\b" + re.escape(name) + r"\[.*?^};", source, re.MULTILINE | re.DOTALL).group()
 
 
 @pytest.fixture(scope="session")
@@ -25,12 +25,13 @@ def console_state_tool(tmp_path_factory, request):
     checkpoint = read("port/linux/game/mcc_checkpoint.c")
     compiler = read("source/hs/hs_compile.c")
     hs = read("source/hs/hs.c")
-    types = "\n".join(structure(runtime, name) for name in
+    # hs_thread_datum is sized by this constant, so its enum comes first
+    types = enum_with(runtime, "HS_THREAD_STACK_SIZE =") + "\n" + "\n".join(structure(runtime, name) for name in
         ("hs_stack_frame", "hs_thread_datum", "hs_runtime_globals", "hs_global_datum"))
     types += "\n" + "\n".join(structure(data_h, name) for name in ("data_array", "datum_header"))
     types += "\n" + "\n".join(structure(syntax, name) for name in ("hs_syntax_node", "hs_script"))
     types += "\n" + "\n".join(enum_with(runtime, name) for name in
-        ("_hs_thread_type_script =", "_hs_syntax_node_primitive_bit =", "HS_THREAD_STACK_SIZE =", "_hs_thread_in_function_call_bit ="))
+        ("_hs_thread_type_script =", "_hs_syntax_node_primitive_bit =", "_hs_thread_in_function_call_bit ="))
     types += "\n" + enum_with(syntax, "_hs_script_startup =")
     types += "\n" + enum_with(read("source/hs/hs.h"), "_hs_type_void")
     types += "\n" + enum_with(read("source/hs/hs.h"), "_hs_function_begin =")
@@ -45,13 +46,13 @@ def console_state_tool(tmp_path_factory, request):
         "datum_initialize", "datum_get", "datum_try_and_get", "data_delete_all", "data_make_valid",
         "data_make_invalid", "datum_new", "datum_delete", "data_next_index"))
     storage = function(checkpoint, "mcc_checkpoint_script_storage") + "\n" + re.sub(r'^#include .*$', '',
-        read("port/linux/game/mcc_script_threads.inl"), flags=re.M)
+        read("port/linux/game/mcc_script_threads.inl"), flags=re.MULTILINE)
     runtime_code = function(read("source/hs/hs.c"), "hs_node_gc") + "\n" + "\n".join(function(runtime, name)
         for name in ("hs_stack_push", "hs_stack_allocate", "hs_evaluate", "hs_return", "hs_thread_delete",
                      "hs_thread_main", "hs_runtime_evaluate", "hs_runtime_update"))
     valid = runtime[runtime.index("#define valid_thread("):runtime.index("\n\n", runtime.index("#define valid_thread("))]
     console = read("port/linux/game/hs_console_state.h") + "\n" + re.sub(r'^#include .*$', '',
-        read("port/linux/game/hs_console_state.inl"), flags=re.M)
+        read("port/linux/game/hs_console_state.inl"), flags=re.MULTILINE)
     policy = "\n".join(function(hs, name) for name in
         ("hs_syntax_try_get", "hs_syntax_node_check", "hs_console_syntax_node_valid"))
     compile_code = "\n".join(function(compiler, name) for name in
@@ -95,7 +96,7 @@ def console_state_tool(tmp_path_factory, request):
         "-Wno-unused-function", "-Wno-unused-variable", "-D_CRT_SECURE_NO_WARNINGS", "-DZ_PREFIX",
         "-Dz_errmsg=z_port_errmsg", "-I"+str(zlib), "-I"+str(work),
         str(ROOT / "tools/harness/tests/hs_console_state.c"), str(zlib / "crc32.c"), "-o", str(binary)]
-    compiled = subprocess.run(command, capture_output=True, text=True)
+    compiled = subprocess.run(command, capture_output=True, text=True)  # noqa: PLW1510
     assert compiled.returncode == 0, compiled.stdout + compiled.stderr
     return binary
 
@@ -113,7 +114,7 @@ CASES += ["invalid_" + name for name in ("signature", "name", "capacity", "count
 @pytest.mark.parametrize("mode", ["native", "mcc"])
 @pytest.mark.parametrize("case", CASES)
 def test_saved_console_lifetime(console_state_tool, mode, case):
-    result = subprocess.run([str(console_state_tool), mode, case], capture_output=True, text=True)
+    result = subprocess.run([str(console_state_tool), mode, case], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -125,5 +126,5 @@ def test_saved_console_lifetime(console_state_tool, mode, case):
     ("allow-function-name-value", "invalid_name_argument"),
 ], indirect=["console_state_tool"])
 def test_console_regressions_detect_faults(console_state_tool, case):
-    result = subprocess.run([str(console_state_tool), "native", case], capture_output=True, text=True)
+    result = subprocess.run([str(console_state_tool), "native", case], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode in (1, 3), result.stdout + result.stderr
