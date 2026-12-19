@@ -52,7 +52,9 @@ env:
 
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
+    # (upstream's release rule: the merged PR is named OpenCE and a version, with a changelog; this fork
+    # builds main without it, and the release and pages jobs, which need it, are skipped)
+    if: github.ref == 'refs/heads/main' && github.repository == 'OpenCommunityEdition/OpenCE'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
