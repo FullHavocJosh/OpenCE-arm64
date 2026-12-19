@@ -5,10 +5,10 @@ load can create the source FBO while drawing its loading screen; a reused
 disk cache can reach presentation without that draw.
 """
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -27,11 +27,11 @@ def present_framebuffer(tmp_path_factory):
                        present.index("\t\t/* (the HDR calibration screen")]
     work = tmp_path_factory.mktemp("present-framebuffer")
     (work / "cache.inc").write_text("\n".join(
-        function(renderer, name) for name in ("device_record_new", "framebuffer_find", "framebuffer_get")))
+        function(renderer, name) for name in ("device_record_new", "framebuffer_find", "framebuffer_get", "multisample_attach_depth")))
     (work / "present.inc").write_text(commands)
     executable = work / ("test.exe" if os.name == "nt" else "test")
     target = ["--target=i686-pc-windows-msvc", "-fuse-ld=lld"] if os.name == "nt" else ["-m32"]
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: PLW1510
         [compiler, *target, "-std=gnu89", "-Wall", "-Wextra", "-Werror",
          "-Wno-unused-parameter", "-I", str(work),
          str(Path(__file__).with_name("present_framebuffer.c")), "-o", str(executable)],
@@ -40,7 +40,7 @@ def present_framebuffer(tmp_path_factory):
     return executable
 
 
-@pytest.mark.parametrize("case", ["new", "primed", "changed", "hdr", "hdr-fallback"])
+@pytest.mark.parametrize("case", ["new", "primed", "changed", "hdr", "hdr-fallback", "depth-views"])
 def test_presentation_targets_window(present_framebuffer, case):
-    result = subprocess.run([str(present_framebuffer), case], capture_output=True, text=True, timeout=10)
+    result = subprocess.run([str(present_framebuffer), case], capture_output=True, text=True, timeout=10)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr

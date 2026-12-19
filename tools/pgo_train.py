@@ -19,7 +19,7 @@ too), need a display, play silently and take about fifteen minutes. On
 Windows, started from a session without a desktop (over ssh), each run is a
 scheduled task in the session of the logged-in user.
 
-Usage: pgo_train.py --binary build/linux/pgo-generate/halo --work build/pgo/linux
+Usage: pgo_train.py --binary build/linux/pgo-generate/opence --work build/pgo/linux
                     --output pgo/halo_linux.profdata
 """
 
@@ -32,7 +32,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Dict
 
 # seconds in the main menu, and in each level
 MENU_SECONDS = 20
@@ -94,15 +93,15 @@ def without_desktop() -> bool:
     return session.value == 0
 
 
-def run_directly(binary: Path, settings: Dict[str, str], timeout: int) -> int:
+def run_directly(binary: Path, settings: dict[str, str], timeout: int) -> int:
     try:
-        return subprocess.run([str(binary)], env=dict(os.environ, **settings), stdout=subprocess.DEVNULL,
+        return subprocess.run([str(binary)], env=dict(os.environ, **settings), stdout=subprocess.DEVNULL,  # noqa: PLW1510
                               stderr=subprocess.DEVNULL, timeout=timeout).returncode
     except subprocess.TimeoutExpired:
         return -1
 
 
-def run_on_desktop(binary: Path, settings: Dict[str, str], timeout: int, work: Path) -> int:
+def run_on_desktop(binary: Path, settings: dict[str, str], timeout: int, work: Path) -> int:
     """runs the game in the session of the user logged in at the computer,
     through a scheduled task, and waits for it to finish"""
     script = work / "run.cmd"
@@ -122,7 +121,7 @@ def run_on_desktop(binary: Path, settings: Dict[str, str], timeout: int, work: P
         deadline = time.monotonic() + timeout
         while not done.exists():
             if time.monotonic() > deadline:
-                subprocess.run(["schtasks", "/end", "/tn", TASK_NAME], stdout=subprocess.DEVNULL,
+                subprocess.run(["schtasks", "/end", "/tn", TASK_NAME], stdout=subprocess.DEVNULL,  # noqa: PLW1510
                                stderr=subprocess.DEVNULL)
                 return -1
             time.sleep(1)
@@ -130,7 +129,7 @@ def run_on_desktop(binary: Path, settings: Dict[str, str], timeout: int, work: P
         text = done.read_text(encoding="ascii", errors="replace").strip()
         return int(text) if text.lstrip("-").isdigit() else -1
     finally:
-        subprocess.run(["schtasks", "/delete", "/tn", TASK_NAME, "/f"], stdout=subprocess.DEVNULL,
+        subprocess.run(["schtasks", "/delete", "/tn", TASK_NAME, "/f"], stdout=subprocess.DEVNULL,  # noqa: PLW1510
                        stderr=subprocess.DEVNULL)
 
 

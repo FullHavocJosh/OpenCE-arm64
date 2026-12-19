@@ -22,7 +22,6 @@ from .linux_build import (
     MINIUPNPC_DIR,
     MONOCYPHER_DIR,
     MUSL_MATH_DIR,
-    STB_VORBIS_SOURCE,
     TOML_DIR,
     XDK_INCLUDE,
     ZLIB_DEFINES,
@@ -48,6 +47,16 @@ from .ninja_syntax import Writer
 LINUX_DIR = Path("port/linux")
 # internet play's DTLS with browsers (port/linux/src/posix_dtls.c, in the host)
 MBEDTLS_DIR = Path("port/third_party/mbedtls")
+# Android keeps stock lighting until the optional renderer is validated on
+# devices: the sources of the added light pools, traces, textures and shader
+# emitters are not built, and dynamic_lighting_disabled.c stands in for them.
+DYNAMIC_LIGHTING_GAME_SOURCES = {
+    "plasma_lighting.c", "plasma_falloff.c", "plasma_occlusion.c", "plasma_collision.c", "plasma_collision_scene.c", "plasma_collision_models.c",
+    "projectile_lighting.c", "muzzle_lighting.c",
+    "object_emitter_lighting.c", "held_weapon_lighting.c", "ammo_counter_falloff.c",
+    "authored_emitter_lighting.c", "shield_glow.c", "lighting_config.c",
+}
+DYNAMIC_LIGHTING_PLATFORM_SOURCES = {"plasma_model_shader.c", "plasma_occlusion_gl.c"}
 
 # The guest image's C library (port/third_party/musl) version, the
 # download's SHA-256, and the commit of the tag that was pinned
@@ -240,6 +249,7 @@ class GuestTarget:
     asm_triple: str
     host_imports_list: Path
     host_table_c: Path
+    stock_lighting: bool = False  # Android keeps stock lighting: skip the dynamic lighting sources
 
 
 def check_sdl_commit(directory: Path) -> None:
@@ -336,7 +346,7 @@ def generate_guest(
     semantics_header = Path("build/linux/halo_msvc_semantics.h")
     platform_semantics_header = Path("build/linux/platform_msvc_semantics.h")
     prefix_header = LINUX_DIR / "include" / "halo_linux_prefix.h"
-    image = t.build / "halo_guest.elf"
+    image = t.build / "opence_guest.elf"
     python = "$python"
 
     # ---------- generated headers and sources
@@ -565,8 +575,11 @@ def generate_guest(
             )
         objects.append(guest_object(source, cflags))
     for source in sorted(Path(config["game_sources"]).glob("*.c")):
+        if t.stock_lighting and source.name in DYNAMIC_LIGHTING_GAME_SOURCES:
+            continue
         objects.append(guest_object(source, game_cflags))
-    objects.append(guest_object(STB_VORBIS_SOURCE, game_cflags))
+    if t.stock_lighting:
+        objects.append(guest_object(t.port_dir / "dynamic_lighting_disabled.c", game_cflags))
 
     # the platform layer shared with Linux, and the guest runtime
     platform_cflags = " ".join(
@@ -596,9 +609,11 @@ def generate_guest(
             f"-idirafter {XDK_INCLUDE}",
         ]
     )
-    guest_host_only = {"memory_watch.c"}  # replaced by guest_memory_watch.c
+    guest_excluded = {"memory_watch.c"}  # replaced by guest_memory_watch.c
+    if t.stock_lighting:
+        guest_excluded |= DYNAMIC_LIGHTING_PLATFORM_SOURCES
     for source in sorted((LINUX_DIR / "src").glob("*.c")):
-        if source.name.startswith("posix_") or source.name in guest_host_only:
+        if source.name.startswith("posix_") or source.name in guest_excluded:
             continue
         objects.append(guest_object(source, platform_cflags))
     # the high-res HUD's textures (port/assets/hud; port/linux/src/hud_hires.c)

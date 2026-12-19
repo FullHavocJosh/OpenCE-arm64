@@ -40,7 +40,7 @@ CLIENT_PORT = 0x141F
 MESSAGE_TYPE_PACKET = 3
 PACKET_VERSION = 1
 JOIN_TOKEN = b"message in a bottle"[:16]  # network_game_generate_join_game_token (DEBUG builds)
-NETWORK_VERSION = 44
+NETWORK_VERSION = 46
 SETTINGS_FRAGMENT_SIZE = 0xE00
 NONE = -1
 
@@ -95,7 +95,7 @@ def network_game_layout(machines, players):
 def wide(text, count):
     units = [ord(c) for c in text[:count - 1]]
     units += [0] * (count - len(units))
-    return struct.pack(">%dH" % count, *units)
+    return struct.pack(">%dH" % count, *units)  # noqa: UP031
 
 
 def message(packet_type, payload):
@@ -123,7 +123,7 @@ class Machine:
         self.address = address
         self.host = host
         self.log = log
-        self.name = "bot%d" % index
+        self.name = "bot%d" % index  # noqa: UP031
         self.state = "connecting"
         self.machine_index = None
         self.buffer = b""
@@ -202,11 +202,11 @@ class Machine:
         except BlockingIOError:
             return True
         except ConnectionError:
-            self.log("%s: connection lost" % self.name)
+            self.log(f"{self.name}: connection lost")
             self.state = "closed"
             return False
         if not data:
-            self.log("%s: host closed the connection" % self.name)
+            self.log(f"{self.name}: host closed the connection")
             self.state = "closed"
             return False
         self.bytes_received += len(data)
@@ -215,7 +215,7 @@ class Machine:
             header = struct.unpack(">H", self.buffer[:2])[0]
             length = header >> 4
             if length < 3:
-                self.log("%s: bad message header %04x" % (self.name, header))
+                self.log(f"{self.name}: bad message header {header:04x}")
                 self.state = "closed"
                 return False
             if len(self.buffer) < length:
@@ -227,11 +227,11 @@ class Machine:
 
     def handle(self, packet_type, payload):
         if packet_type == SERVER_MACHINE_ACCEPTED:
-            random_seed, self.machine_index = struct.unpack(">ih", payload[:6])
+            _random_seed, self.machine_index = struct.unpack(">ih", payload[:6])
             self.state = "pregame"
             self.send(message(CLIENT_SETTINGS_REQUEST, wide(self.name, 32) + bytes([self.machine_index & 0xFF])))
         elif packet_type == SERVER_MACHINE_REJECTED:
-            self.log("%s: rejected, reason %d" % (self.name, struct.unpack(">h", payload[:2])[0]))
+            self.log("%s: rejected, reason %d" % (self.name, struct.unpack(">h", payload[:2])[0]))  # noqa: UP031
             self.state = "rejected"
         elif packet_type == SERVER_GAME_SETTINGS_UPDATE:
             total, offset, length = struct.unpack(">HHH", payload[:6])
@@ -264,7 +264,7 @@ class Machine:
             self.last_update_number = None
             self.player_added = True
         elif packet_type in (SERVER_GRACEFUL_GAME_EXIT_PREGAME, SERVER_GRACEFUL_GAME_EXIT_POSTGAME):
-            self.log("%s: host ended the game" % self.name)
+            self.log(f"{self.name}: host ended the game")
             self.state = "closed"
 
     def tick(self, now):
@@ -307,17 +307,17 @@ def main():
     started = time.monotonic()
 
     def log(text):
-        print("[%7.2f] %s" % (time.monotonic() - started, text), flush=True)
+        print(f"[{time.monotonic() - started:7.2f}] {text}", flush=True)
 
     try:
         first_address = ipaddress.IPv4Address(options.first_address)
         last_address = ipaddress.IPv4Address(int(first_address) + max(options.machines, 1) - 1)
     except ValueError as error:
-        parser.error("--first-address: %s" % error)
+        parser.error(f"--first-address: {error}")
     if first_address.is_loopback and not last_address.is_loopback:
-        parser.error("--first-address: %d machines from %s run past 127.255.255.255" % (options.machines, first_address))
+        parser.error("--first-address: %d machines from %s run past 127.255.255.255" % (options.machines, first_address))  # noqa: UP031
     if not first_address.is_loopback:
-        log("warning: %s is not a loopback address; the machines bind real addresses" % first_address)
+        log(f"warning: {first_address} is not a loopback address; the machines bind real addresses")
     machines = []
     for index in range(options.machines):
         address = str(first_address + index)
@@ -331,7 +331,7 @@ def main():
     selector = selectors.DefaultSelector()
     waiting = list(machines)
     next_connect_time = 0
-    log("connecting %d machines to %s:%d" % (len(machines), options.host, SERVER_PORT))
+    log("connecting %d machines to %s:%d" % (len(machines), options.host, SERVER_PORT))  # noqa: UP031
 
     start_requested = False
     all_in_time = None
@@ -358,7 +358,7 @@ def main():
                             machine.retry_time = now + 0.5
                             waiting.append(machine)
                         else:
-                            log("%s: connect failed (%d)" % (machine.name, error))
+                            log("%s: connect failed (%d)" % (machine.name, error))  # noqa: UP031
                             machine.state = "closed"
                         continue
                     selector.modify(machine.tcp, selectors.EVENT_READ, machine)
@@ -369,7 +369,7 @@ def main():
                             machine.close(selector)
                     except OSError as error:
                         # a reply the host stopped reading, or a reset
-                        log("%s: %s" % (machine.name, error))
+                        log(f"{machine.name}: {error}")
                         machine.close(selector)
             if now - last_input >= 1.0 / options.rate:
                 last_input = now
@@ -378,13 +378,13 @@ def main():
                         try:
                             machine.tick(now)
                         except OSError as error:
-                            log("%s: %s" % (machine.name, error))
+                            log(f"{machine.name}: {error}")
                             machine.close(selector)
             if options.start and not start_requested:
                 ready = [m for m in machines if m.state == "pregame" and m.player_added and m.settings_complete]
                 if len(ready) == len(machines) and all_in_time is None:
                     all_in_time = now
-                    log("all %d machines are in the lobby" % len(machines))
+                    log("all %d machines are in the lobby" % len(machines))  # noqa: UP031
                 if all_in_time is not None and now - all_in_time >= options.start_delay:
                     start_requested = True
                     log("asking the host to start the game")
@@ -392,7 +392,7 @@ def main():
                         machines[0].send(message(CLIENT_GAME_START_REQUEST,
                                                  struct.pack(">h", COUNTDOWN_EVENT_START_IMMEDIATELY)))
                     except OSError as error:
-                        log("%s: %s" % (machines[0].name, error))
+                        log(f"{machines[0].name}: {error}")
                         machines[0].close(selector)
             if now - last_status >= options.status_every:
                 last_status = now
@@ -408,9 +408,7 @@ def main():
                             machines_in_game = struct.unpack_from("<h", sample.settings_complete, layout["machine_count"])[0]
                             players = struct.unpack_from("<h", sample.settings_complete, layout["player_count"])[0]
                 updates = [m.last_update_number for m in machines if m.last_update_number is not None]
-                log("states %s; host game: %s machines, %s players; latest update %s; received %.1f MB" % (
-                    states, machines_in_game, players, max(updates) if updates else None,
-                    sum(m.bytes_received for m in machines) / 1e6))
+                log(f"states {states}; host game: {machines_in_game} machines, {players} players; latest update {max(updates) if updates else None}; received {sum(m.bytes_received for m in machines) / 1e6:.1f} MB")
             if options.seconds and now - started >= options.seconds:
                 break
             if all(m.state in ("closed", "rejected") for m in machines):

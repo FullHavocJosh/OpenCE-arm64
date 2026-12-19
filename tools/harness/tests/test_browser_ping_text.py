@@ -5,7 +5,16 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run, structure
+from harness import (
+    CHECK_FAILED,
+    build,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 
 def generated(fault=None):
@@ -15,7 +24,7 @@ def generated(fault=None):
     if fault:
         code = mutated(code, *fault)
     return (('listing.inc', enum_with(header, 'P2P_LISTING_NAME_SIZE') + structure(header, 'p2p_listing')),
-            ('words.inc', enum_with(menus, '_browser_word_of')),
+            ('words.inc', enum_with(menus, '_browser_word_asking')),
             ('under_test.inc', code))
 
 

@@ -85,7 +85,7 @@ def build_check(tmp_path, sanitizers):
         pytest.skip("needs a C compiler with POSIX threads (Linux, WSL)")
     program = tmp_path / ("profile_check" + "".join(f"_{name}" for name in sanitizers))
     flags = [f"-fsanitize={','.join(sanitizers)}", "-fno-omit-frame-pointer"] if sanitizers else []
-    built = subprocess.run([compiler, "-std=gnu11", "-Wall", "-Werror", "-DHALO_PROFILE", "-pthread", "-g", "-O1",
+    built = subprocess.run([compiler, "-std=gnu11", "-Wall", "-Werror", "-DHALO_PROFILE", "-pthread", "-g", "-O1",  # noqa: PLW1510
                             *flags, "-idirafter", "port/linux/include", "-Iport/linux/src",
                             "-o", str(program),
                             "tools/profile_check.c", *PROFILE_SOURCES],
@@ -98,7 +98,7 @@ def build_check(tmp_path, sanitizers):
 
 def run_check(program, folder):
     folder.mkdir(exist_ok=True)
-    result = subprocess.run([str(program), str(folder)], capture_output=True, text=True, timeout=300,
+    result = subprocess.run([str(program), str(folder)], capture_output=True, text=True, timeout=300,  # noqa: PLW1510
                             env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1", "TSAN_OPTIONS": "halt_on_error=1"})
     assert result.returncode == 0, result.stdout + result.stderr[-4000:]
     assert "PASS" in result.stdout
@@ -428,7 +428,7 @@ def preprocess_flags():
     objects = os.environ.get("HALO_PROFILE_OBJECTS") or f"build/{'windows' if os.name == 'nt' else 'linux'}/obj"
 
     def flags(object_path):
-        listing = subprocess.run(["ninja", "-t", "commands", object_path], cwd=ROOT, capture_output=True, text=True)
+        listing = subprocess.run(["ninja", "-t", "commands", object_path], cwd=ROOT, capture_output=True, text=True)  # noqa: PLW1510
         if listing.returncode != 0:
             unavailable(f"needs a build.ninja that has {object_path}")
         command = listing.stdout.strip().splitlines()[-1]
@@ -443,9 +443,7 @@ def preprocess_flags():
                 skip = False
             elif word in ("-MF", "-o", "-c"):
                 skip = True
-            elif word in ("-MMD", "-S") or word == "-DHALO_PROFILE" or word.startswith(("-flto", "-fprofile-use")):
-                continue
-            elif word.endswith(".c") and not word.startswith("-"):
+            elif word in ("-MMD", "-S") or word == "-DHALO_PROFILE" or word.startswith(("-flto", "-fprofile-use")) or word.endswith(".c") and not word.startswith("-"):
                 continue
             elif word.startswith(("build/", "build\\")):
                 kept.append(str(ROOT / word))
@@ -461,7 +459,7 @@ def preprocess_flags():
         "port_game": flags(f"{objects}/port/linux/game/network_coop.o"),
     }
     # (only a missing 32-bit C library is "no build here"; any other error is a wrong command, which must not hide)
-    probe = subprocess.run(["clang", *flag_sets["game"], "-E", "-P", "-x", "c", "-"], cwd=ROOT,
+    probe = subprocess.run(["clang", *flag_sets["game"], "-E", "-P", "-x", "c", "-"], cwd=ROOT,  # noqa: PLW1510
                            input="#include <stddef.h>\n#include <stdio.h>\n",
                            capture_output=True, text=True)
     if probe.returncode != 0:
@@ -485,7 +483,7 @@ def preprocessed(tree, path, flags):
     arguments = ["-x", "c", "-"] if path is None else [path]
     # (__DATE__ and __TIME__ pinned: main.c prints them, and the two trees can be preprocessed a second apart)
     pinned = ["-Wno-builtin-macro-redefined", '-D__DATE__="Jan  1 2000"', '-D__TIME__="00:00:00"']
-    result = subprocess.run(["clang", *flags, *pinned, "-E", "-P", *arguments], cwd=tree,
+    result = subprocess.run(["clang", *flags, *pinned, "-E", "-P", *arguments], cwd=tree,  # noqa: PLW1510
                             input="" if path is None else None,
                             capture_output=True, text=True)
     assert result.returncode == 0, f"{path}: {result.stderr[-2000:]}"
@@ -550,14 +548,14 @@ def test_normal_build_has_no_profiling_symbols():
         folder = ROOT / (os.environ.get("HALO_PROFILE_OBJECTS") or "build/windows/obj")
         objects = sorted(str(path) for path in folder.rglob("*.o"))
     else:
-        objects = [str(ROOT / "build/linux/halo")] if (ROOT / "build/linux/halo").is_file() else []
+        objects = [str(ROOT / "build/linux/opence")] if (ROOT / "build/linux/opence").is_file() else []
     if not nm:
         unavailable("needs nm")
     if not objects:
-        unavailable("needs a built normal build (build/windows/obj/**/*.o, build/linux/halo, or the objects in HALO_PROFILE_OBJECTS)")
+        unavailable("needs a built normal build (build/windows/obj/**/*.o, build/linux/opence, or the objects in HALO_PROFILE_OBJECTS)")
     found, words, defined = set(), set(), 0
     for start in range(0, len(objects), 200):
-        listing = subprocess.run([nm, "--defined-only", *objects[start:start + 200]], capture_output=True, text=True)
+        listing = subprocess.run([nm, "--defined-only", *objects[start:start + 200]], capture_output=True, text=True)  # noqa: PLW1510
         # (an nm that cannot read the objects, such as bitcode from --lto, lists nothing and would pass)
         assert listing.returncode == 0, listing.stderr[-1000:]
         words |= {word.lstrip("_") for word in listing.stdout.split()}

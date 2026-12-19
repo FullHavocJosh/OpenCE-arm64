@@ -1,7 +1,7 @@
 # Linux armv7
 
 `ninja linux_armv7` builds the game for 32-bit ARM Linux and
-`build/linux-armv7/halo` runs it.
+`build/linux-armv7/opence` runs it.
 
 ## What it is
 
@@ -27,7 +27,7 @@ It needs clang, lld, ninja, Python and a root of armhf libraries.
 2. Enter `python3 configure.py --linux-arch armv7 --linux-sysroot DIR --lto=off --pgo=off`.
 3. Enter `ninja linux_armv7`.
 
-The build writes `build/linux-armv7/halo`.
+The build writes `build/linux-armv7/opence`.
 
 `DIR` is an armhf Debian root with `libc6-dev`, `libgcc-14-dev`,
 `libgles-dev`, and the headers and libraries of SDL 3.4. SDL 3.2 from Debian

@@ -8,14 +8,24 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run, structure
-from harness.riding import engine, without_includes  # noqa: E402
+from harness import (
+    CHECK_FAILED,
+    build,
+    constant,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
+from harness.riding import engine, without_includes
 
 NETWORK = "port/linux/game/network_distributed.c"
 RIDING = "port/linux/game/vehicle_riding.c"
 CASES = ["host-deck-lagging", "host-deck-relative-speed", "host-deck-advance-refused", "host-deck-anchor-walk",
-         "host-deck-node-forgery", "host-deck-temporaries", "host-deck-host-moved"]
-NETWORK_FUNCTIONS = ("distributed_apply_state", "distributed_riding_transition", "distributed_on_foot_bound", "distributed_on_foot_fall_speed",
+         "host-deck-node-forgery", "host-deck-temporaries", "host-deck-host-moved", "host-along-written", "host-take-carried"]
+NETWORK_FUNCTIONS = ("distributed_apply_state_with_blend", "distributed_apply_state", "distributed_riding_transition", "distributed_on_foot_bound", "distributed_on_foot_fall_speed",
                      "distributed_on_foot_ceiling", "distributed_on_foot_move_valid",
                       "distributed_supported_elevator", "distributed_riding_elevator", "distributed_air_part_vehicle", "distributed_take_riding", "distributed_take_prediction",
                      "distributed_prediction_rides", "distributed_apply_predictions")
@@ -27,6 +37,8 @@ RIDING_FUNCTIONS = ("riding_snapshot", "vehicle_riding_point_to_local", "vehicle
 
 # source, replacements, and the case that must fail a CHECK (never compilation)
 NEGATIVE_CONTROLS = {
+    "along-not-rebased": ("network", [("if (vehicle_riding_is_riding(&host))\n\t\t\tbiped_riding_rebase(unit_index);",
+        "if (FALSE)\n\t\t\tbiped_riding_rebase(unit_index);")], "host-along-written"),
     "deck-taken-in-world": ("network", [("target.z -= base.z - object->object.position.z;",
          "target.z -= base.z - object->object.position.z;\n\ttarget = state->position;")], "host-deck-lagging"),
     "bound-world-speed": ("network", [("subtract_vectors3d(velocity, frame_velocity, &relative);",
@@ -38,6 +50,8 @@ NEGATIVE_CONTROLS = {
         "(vehicle_riding_is_riding(&host) ? deck->place.z - ground_place_height")], "host-deck-node-forgery"),
     "deck-anchor-unchecked": ("network", [("else if (ticks <= 0 || !distributed_on_foot_move_valid(bound, &anchor, &target, ticks))",
         "else if (FALSE)")], "host-deck-anchor-walk"),
+    "blend-from-uncarried": ("network", [("\tif (vehicle_riding_is_riding(&host))\n\t{\n\t\tcarried.x +=",
+        "\tif (FALSE)\n\t{\n\t\tcarried.x +=")], "host-take-carried"),
     "host-moved-unchecked": ("network", [("if (!distributed_on_foot_move_valid(bound, &taken_host, &host_now, now - accepted.taken_host_time))",
         "if (FALSE)")], "host-deck-host-moved"),
 }
@@ -61,9 +75,9 @@ def generated(control=None):
     types += structure(network, "distributed_on_foot_bound") + "\n"
     for name in ("HOST_ACCEPT_TOLERANCE", "MAXIMUM_PREDICTED_SPEED", "PREDICTED_ON_FOOT_SPEED_SCALE",
                  "PREDICTED_ON_FOOT_SPEED_MARGIN", "PREDICTED_RISE_TOLERANCE"):
-        types += re.search(r"^#define " + name + r" .*$", network, re.M).group(0) + "\n"
+        types += re.search(r"^#define " + name + r" .*$", network, re.MULTILINE).group(0) + "\n"
     for name in ("DISTRIBUTED_UNIT_SCALE", "DISTRIBUTED_VELOCITY_SCALE", "HOST_BLEND_DISTANCE"):
-        types += re.search(r"^#define " + name + r" .*$", header, re.M).group(0) + "\n"
+        types += re.search(r"^#define " + name + r" .*$", header, re.MULTILINE).group(0) + "\n"
     for name in ("PREDICTION_ANCHOR_TICKS", "PREDICTION_JITTER_TICKS", "PREDICTION_CEILING_LEAD_TICKS",
                  "PREDICTION_SPEED_TICKS"):
         types += f"#define {name} {constant(network + read('source/cseries/cseries.h'), name)}\n"
@@ -71,7 +85,7 @@ def generated(control=None):
         types += re.search(r"static struct(?: distributed_host_speed| distributed_accepted_state)?\n\{[^}]*\} distributed_" + name +
                            r"\[MAXIMUM_TRACKED_PLAYERS\];", network).group(0) + "\n"
     # (the latency drift figures distributed_take_prediction notes: the source's own definitions)
-    types += re.search(r"^#define DIVERGENCE_APART_DISTANCE .*$", network, re.M).group(0) + "\n"
+    types += re.search(r"^#define DIVERGENCE_APART_DISTANCE .*$", network, re.MULTILINE).group(0) + "\n"
     end = network.index("} distributed_divergence;")
     types += network[network.rindex("static struct", 0, end):end] + "} distributed_divergence;\n"
     code = "".join(function(sources["riding"], name) + "\n" for name in RIDING_FUNCTIONS)

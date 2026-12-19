@@ -57,7 +57,7 @@ jobs:
       - name: Collect the binaries
         run: |
           mkdir bin
-          cp build/linux-arm64/halo_host build/linux-arm64/halo_guest.elf bin/
+          cp build/linux-arm64/halo_host build/linux-arm64/opence_guest.elf bin/
           cp -a sdl-prefix/lib/libSDL3.so* bin/
       - uses: actions/upload-artifact@v6
         with:
@@ -99,7 +99,7 @@ jobs:
       - name: Collect the binaries
         run: |
           mkdir bin
-          cp build/linux-armv7/halo bin/
+          cp build/linux-armv7/opence bin/
           cp -a "$RUNNER_TEMP"/armhf/usr/lib/arm-linux-gnueabihf/libSDL3.so* bin/
           if [ -f "$RUNNER_TEMP/SDL/LICENSE.txt" ]; then cp "$RUNNER_TEMP/SDL/LICENSE.txt" bin/SDL3-LICENSE.txt; fi
       - uses: actions/upload-artifact@v6
@@ -121,7 +121,7 @@ jobs:
       # starts on (port/linux/README.md, "AppImage and Flatpak packages"):
       # a build that needs a newer one fails here, not for a user
       - name: Check the glibc the files need
-        run: python3 tools/check_glibc.py 2.29 bin/halo bin/libSDL3.so.0
+        run: python3 tools/check_glibc.py 2.29 bin/opence bin/libSDL3.so.0
       - name: Install the packaging tools
         run: |
           sudo apt-get update
@@ -291,7 +291,7 @@ jobs:
       # starts on (port/linux/README.md, "AppImage and Flatpak packages"):
       # a build that needs a newer one fails here, not for a user
       - name: Check the glibc the files need
-        run: python3 tools/check_glibc.py 2.38 bin/halo bin/libSDL3.so.0
+        run: python3 tools/check_glibc.py 2.38 bin/opence bin/libSDL3.so.0
       - uses: actions/download-artifact@v7
         with:
           name: runtime-armv7

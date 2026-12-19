@@ -14,8 +14,8 @@ SOURCE = 'port/linux/src/xbox_textures.c'
 
 def generated(fault=None, config_fault=None):
     source = read(SOURCE)
-    config = '\n'.join(re.findall(r'^#define TEXTURE_\w+.*$', source, re.M) + re.findall(
-        r'^static (?:unsigned long|Uint64) texture_(?:frame|drop_serial|sweep_\w+|next_sweep)\b.*;$', source, re.M))
+    config = '\n'.join(re.findall(r'^#define TEXTURE_\w+.*$', source, re.MULTILINE) + re.findall(
+        r'^static (?:unsigned long|Uint64) texture_(?:frame|drop_serial|lookup_serial|sweep_\w+|next_sweep)\b.*;$', source, re.MULTILINE))
     code = function(source, 'xgpu_texture_cache_begin_frame')
     if config_fault:
         config = mutated(config, *config_fault)
@@ -34,10 +34,10 @@ def test_case(case):
     # a sweep every frame
     (('texture_next_sweep = now + TEXTURE_SWEEP_SECONDS * 1000;', 'texture_next_sweep = now;'), 'fast'),
     # the sweep's own frame taken as the one half a minute before
-    (('\tidle_since = texture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT];\n'
-      '\ttexture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT] = texture_frame;\n',
-      '\ttexture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT] = texture_frame;\n'
-      '\tidle_since = texture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT];\n'), 'fast'),
+    ((('\tidle_since = texture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT];\n'
+      '\ttexture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT] = texture_frame;\n'),
+      ('\ttexture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT] = texture_frame;\n'
+      '\tidle_since = texture_sweep_frames[texture_sweep_count % TEXTURE_SWEEP_COUNT];\n')), 'fast'),
     # the sweeps not counted: the one before taken each time
     (('\ttexture_sweep_count++;\n', '\n'), 'late'),
 ])

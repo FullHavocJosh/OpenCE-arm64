@@ -172,7 +172,7 @@ uint32_t host_make_boot(const struct host_environment *environment)
 
 	if (!memory)
 		host_fatal("cannot allocate the guest's environment");
-	strcpy(strings, "halo");
+	strcpy(strings, "opence");
 	argv[0] = (uint32_t)(uintptr_t)strings;
 	argv[1] = 0;
 	strings += strlen(strings) + 1;

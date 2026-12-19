@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import build, mutated, read  # noqa: E402
+from harness import build, mutated, read
 
 # the made-up list: (group, severity, rule, word)
 WORDS = [
@@ -88,8 +88,8 @@ def encoded(word):
 
 
 def terms_include():
-    lines = ["#define TEXT_FILTER_TERM_KEY 0x5A", "static struct text_filter_term_definition const "
-             "text_filter_term_definitions[] = {"]
+    lines = ["#define TEXT_FILTER_TERM_KEY 0x5A", ("static struct text_filter_term_definition const "
+             "text_filter_term_definitions[] = {")]
     lines += [f'\t{{ {group}, {severity}, {rule}, "{encoded(word)}" }},' for group, severity, rule, word in WORDS]
     lines += ["};", "static char const *const text_filter_allowed_words[] = {"]
     lines += [f'\t"{word}",' for word in ALLOWED]
@@ -110,9 +110,9 @@ def generated(real=False, fault=None):
 
 def censor(executable, texts, levels, narrow=False, extra=()):
     command = [str(executable), "--censor", *(["--narrow"] if narrow else []), *extra, *levels]
-    data = ("\n".join(texts) + "\n").encode("latin-1" if narrow else "utf-8")
-    result = subprocess.run(command, input=data, capture_output=True, check=True, timeout=60)
-    return result.stdout.decode("latin-1" if narrow else "utf-8").split("\n")[:len(texts)]
+    result = subprocess.run(command, input="\n".join(texts) + "\n", encoding="latin-1" if narrow else "utf-8",
+                            capture_output=True, check=True, timeout=60)
+    return result.stdout.split("\n")[:len(texts)]
 
 
 def failures(executable, cases, narrow=False):

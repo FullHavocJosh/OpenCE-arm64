@@ -142,7 +142,7 @@ def test_ci_runs_the_fenv_test():
 
 def test_armv7_outputs_and_target():
     text = graph(linux_arch="armv7")
-    assert "build/linux-armv7/halo" in text
+    assert "build/linux-armv7/opence" in text
     assert "build linux_armv7: phony" in text
     assert "build linux: phony" not in text
 
@@ -215,5 +215,5 @@ def test_crash_report_reads_arm_registers():
 def test_ci_starts_the_armv7_build_under_qemu():
     text = (ROOT / ".github" / "workflows" / "build.yml").read_text()
     assert "qemu-arm-static -L" in text
-    assert "build/linux-armv7/halo" in text
+    assert "build/linux-armv7/opence" in text
     assert "tools/linux_armv7_tag_cache.ld" in (ROOT / "tools" / "linux_build.py").read_text()

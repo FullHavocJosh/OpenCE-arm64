@@ -29,7 +29,7 @@ RECORD = ROOT / "port/linux/network_format.txt"
 
 def _blocks(text, opener):
     """each declaration (to its semicolon) that starts with the opener"""
-    for match in re.finditer(opener, text, re.M):
+    for match in re.finditer(opener, text, re.MULTILINE):
         end, depth = text.index("{", match.start()), 0
         while True:
             depth += {"{": 1, "}": -1}.get(text[end], 0)
@@ -43,13 +43,22 @@ def _hash(text):
     return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:12]
 
 
+def _enum_members(block):
+    value = -1
+    for member in block[block.index("{") + 1:block.rindex("}")].split(","):
+        if member.strip():
+            name, _, expression = (part.strip() for part in member.partition("="))
+            value = int(expression, 0) if expression else value + 1
+            yield name, value
+
+
 def items():
     """the wire format's items, name to value"""
     paths = sorted((ROOT / "port/linux/game").glob("network_*.[ch]"))
     paths += sorted((ROOT / "port/linux/game").glob("map_share*.[ch]"))
     paths += [ROOT / "port/linux/game/vehicle_riding.h"]
     paths += [ROOT / "source/networking/network_messages.c", ROOT / "source/networking/network_messages.h"]
-    texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S) for path in paths]
+    texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.DOTALL) for path in paths]
     everything = "\n".join(texts)
     result, structs = {}, {}
 
@@ -58,24 +67,21 @@ def items():
         result[name] = str(value)
 
     for text in texts:
-        for block in _blocks(text, r"^struct distributed_\w+\s*\{"):
+        for block in _blocks(text, r"^struct (?:distributed_\w+|preview_packet|preview_row)\s*\{"):
             structs[re.match(r"struct (\w+)", block).group(1)] = block
         for block in _blocks(text, r"^enum\b[^;{]*\{"):
             if ("_distributed_" not in block and "network_game_message_type" not in block and
                     "_vehicle_riding_deck_falling_bit" not in block):
                 continue
-            value = -1
-            for member in filter(None, map(str.strip, block[block.index("{") + 1:block.rindex("}")].split(","))):
-                name, _, expression = (part.strip() for part in member.partition("="))
-                value = int(expression, 0) if expression else value + 1
+            for name, value in _enum_members(block):
                 if not name.startswith("NUMBER_OF_"):
                     add(f"enum {name}", value)
-        for name, value in re.findall(r"^#define (DISTRIBUTED_\w+)\s+(.*?)\s*$", text, re.M):
+        for name, value in re.findall(r"^#define (DISTRIBUTED_\w+)\s+(.*?)\s*$", text, re.MULTILINE):
             add(f"define {name}", value)
     sent = {name for name in structs if name.endswith("_message") or f"sizeof(struct {name})" in everything}
     while True:
         bodies = " ".join(structs[name].split("{", 1)[1] for name in sent)
-        held = structs.keys() & set(re.findall(r"\bstruct (distributed_\w+)", bodies))
+        held = structs.keys() & set(re.findall(r"\bstruct (\w+)", bodies))
         if held <= sent:
             break
         sent |= held
@@ -88,7 +94,7 @@ def items():
     for name in sent:
         for size in re.findall(r"\[([^\]]+)\]", structs[name].split("{", 1)[1]):
             bounds |= set(re.findall(r"\b[A-Z_][A-Z0-9_]*\b", size))
-    bounds |= set(re.findall(r"^\s*(DISTRIBUTED_\w+)\s*=", everything, re.M)) - {
+    bounds |= set(re.findall(r"^\s*(DISTRIBUTED_\w+)\s*=", everything, re.MULTILINE)) - {
         key.split(" ", 1)[1] for key in result if key.startswith("enum ")}
     headers = None
     pending, done = sorted(bounds), set()
@@ -98,13 +104,13 @@ def items():
             continue
         done.add(name)
         pattern = rf"^#define {name}\b[ \t]*((?:[^\n]*\\\n)*[^\n]*)|\b{name}[ \t]*=(?!=)([^,{{}};]*)"
-        found = re.findall(pattern, everything, re.M)
+        found = re.findall(pattern, everything, re.MULTILINE)
         if not found:
             if headers is None:
-                headers = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S)
+                headers = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.DOTALL)
                                     for root in ("source", "port/linux/include", "port/linux/game", "port/linux/src")
                                     for path in sorted((ROOT / root).rglob("*.h")))
-            found = re.findall(pattern, headers, re.M)
+            found = re.findall(pattern, headers, re.MULTILINE)
         if not found:
             # (an enum's member counted, NUMBER_OF_ at its end: the enum)
             found = [("enum " + _hash(block), "") for text in (everything, headers)
@@ -119,42 +125,45 @@ def items():
     # the gametype's PC options, which the game settings record carries
     # whole, and where that record puts them
     engine = re.sub(r"/\*.*?\*/|//[^\n]*", " ", (ROOT / "source/game/game_engine.h").read_text(encoding="latin-1"),
-                    flags=re.S)
+                    flags=re.DOTALL)
     add("struct game_variant_options", _hash(next(_blocks(engine, r"^struct game_variant_options\s*\{"))))
     limits = (ROOT / "port/linux/include/halo_port_limits.h").read_text()
     for name, value in re.findall(r"^#define (HALO_PORT_NETWORK_GAME_(?:VARIANT_OPTIONS_OFFSET|LOCAL_DATA_OFFSET|SIZE)) "
-                                  r"(.*)$", limits, re.M):
+                                  r"(.*)$", limits, re.MULTILINE):
         add(f"layout {name}", " ".join(value.split()))
     messages = texts[-2]
-    for name, size in re.findall(r"^DEFINE_NETWORK_GAME_MESSAGE\((\w+), (.*)\);", messages, re.M):
+    for name, size in re.findall(r"^DEFINE_NETWORK_GAME_MESSAGE\((\w+), (.*)\);", messages, re.MULTILINE):
         add(f"size {name}", " ".join(size.split()))
     for fields, name in re.findall(r"\t\{\n((?:\t\t.*\n)*?)\t\},\n\tNETWORK_GAME_MESSAGE_DEFINITION\((\w+),", messages):
         add(f"fields {name}", _hash(fields))
     workshop = (ROOT / "port/linux/game/mcc_workshop.h").read_text()
-    for name, value in re.findall(r"^#define (MCC_WORKSHOP_WIRE_\w+) ([^\n]+)", workshop, re.M):
+    for name, value in re.findall(r"^#define (MCC_WORKSHOP_WIRE_\w+) ([^\n]+)", workshop, re.MULTILINE):
         add(f"define {name}", value)
     # MCC package sharing's request, response and manifest entry (messages 103 and 104).
     share = ""
     for header in ("mcc_share_session.h", "mcc_share_stage.h", "mcc_share_list.h"):
-        share += re.sub(r"/\*.*?\*/", " ", (ROOT / "port/linux/game" / header).read_text(), flags=re.S)
+        share += re.sub(r"/\*.*?\*/", " ", (ROOT / "port/linux/game" / header).read_text(), flags=re.DOTALL)
     for name in ("mcc_share_request", "mcc_share_response", "mcc_share_entry"):
         add(f"struct {name}", _hash(next(_blocks(share, rf"^struct {name}\s*\{{"))))
-    for name in ("mcc_share_op", "mcc_share_result", "mcc_share_file_kind"):
+    # Peers negotiate new sharing operations; existing operation numbers must stay stable.
+    for name, value in _enum_members(next(_blocks(share, r"^enum mcc_share_op\s*\{"))):
+        add(f"enum {name}", value)
+    for name in ("mcc_share_result", "mcc_share_file_kind"):
         add(f"enum {name}", _hash(next(_blocks(share, rf"^enum {name}\s*\{{"))))
     for name, value in re.findall(r"^#define (MCC_SHARE_(?:LEVEL_SIZE|CHUNK_BYTES|MANIFEST_PAGE|LEAF_SIZE|CREDIT_SIZE|STAGE_FILES|"
-                                  r"MAXIMUM_\w+)) ([^\n]+)", share, re.M):
+                                  r"MAXIMUM_\w+)) ([^\n]+)", share, re.MULTILINE):
         add(f"define {name}", value)
     admission = re.sub(r"/\*.*?\*/", " ",
-                       (ROOT / "port/linux/game/mcc_admission.h").read_text(), flags=re.S)
+                       (ROOT / "port/linux/game/mcc_admission.h").read_text(), flags=re.DOTALL)
     for name in ("mcc_admission_identity", "mcc_admission_message"):
         add(f"struct {name}", _hash(next(_blocks(admission, rf"^struct {name}\s*\{{"))))
     add("enum mcc_admission_op", _hash(next(_blocks(admission, r"^enum mcc_admission_op\s*\{"))))
-    for name, value in re.findall(r"^#define (MCC_ADMISSION_\w+) ([^\n]+)", admission, re.M):
+    for name, value in re.findall(r"^#define (MCC_ADMISSION_\w+) ([^\n]+)", admission, re.MULTILINE):
         add(f"define {name}", value)
     loading = re.sub(r"/\*.*?\*/", " ",
-                     (ROOT / "port/linux/game/mcc_load_network.h").read_text(), flags=re.S)
+                     (ROOT / "port/linux/game/mcc_load_network.h").read_text(), flags=re.DOTALL)
     add("struct mcc_load_message", _hash(next(_blocks(loading, r"^struct mcc_load_message\s*\{"))))
-    for name, value in re.findall(r"^#define (MCC_LOAD_NETWORK_\w+) ([^\n]+)", loading, re.M):
+    for name, value in re.findall(r"^#define (MCC_LOAD_NETWORK_\w+) ([^\n]+)", loading, re.MULTILINE):
         add(f"define {name}", value)
     return result
 

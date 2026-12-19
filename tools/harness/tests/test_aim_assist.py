@@ -1,12 +1,17 @@
 """Host aim policy and real mouse/controller/touch selection, without assets."""
-import re,sys
+import re
+import sys
 from pathlib import Path
+
 import pytest
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from harness import build,read,function,mutated,run,CHECK_FAILED
+from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run
+
 
 def generated(fault=None):
-    policy=re.sub(r'^#include "[^"\n]+"\n','',read('port/linux/game/network_aim_assist.c'),flags=re.M)
+    enums=enum_with(read('port/linux/game/network_host_policy.h'),'_shield_effects_stock')+'\n'
+    policy=enums+re.sub(r'^#include "[^"\n]+"\n','',read('port/linux/game/network_host_policy.c'),flags=re.MULTILINE)
     input_source=read('port/linux/src/xinput_sdl.c')
     inp='\n'.join(function(input_source,n) for n in ('mouse_is_aim_device','halo_linux_mouse_aiming'))
     if fault=='authority': policy=mutated(policy,'machine_index != NONE ||','FALSE ||')
@@ -25,8 +30,9 @@ def test_negative(fault,case):
     assert status==CHECK_FAILED,output
 
 def test_menu():
-    import port_settings as p
     import xml.etree.ElementTree as ET
+
+    import port_settings as p
     root=ET.fromstring('\n'.join(p.multiplayer_files()[p.PLAYER_EDIT.replace('/','.')+'.port.xml']))
     choices=root.find("strings[@name='"+p.PLAYER_EDIT+"/var_aim_assist']")
     assert [s.attrib['text'] for s in choices]==['ALLOWED','BLOCK M+KB']
@@ -37,7 +43,7 @@ def test_menu():
 def message_ids():
     """Compile the production IDs so map-sharing collisions reach the tests."""
     return re.search(r'enum\s*\{.*?_distributed_message_player_prediction.*?\};',
-                     read('port/linux/game/network_distributed.h'), re.S).group(0)
+                     read('port/linux/game/network_distributed.h'), re.DOTALL).group(0)
 
 
 def test_message_ids():

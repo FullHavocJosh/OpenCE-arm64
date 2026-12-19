@@ -1,7 +1,8 @@
 """Local resource choice retains full hashes, package precedence and stamp checks."""
-from pathlib import Path
 import struct
 import subprocess
+from pathlib import Path
+
 import pytest
 from harness import function
 from mcc_test_support import compile_tool
@@ -31,9 +32,11 @@ def build_resource_tool(work, android=False):
 #define CloseHandle(h) ((void)(h))
 ''')
     resources = (game / 'mcc_resources.c').read_text().replace('../../third_party/zlib/zlib_prefixed.h',
-        (ROOT / 'port/third_party/zlib/zlib_prefixed.h').as_posix())
+        (ROOT / 'port/third_party/zlib/zlib_prefixed.h').as_posix()).replace('../src/sha256.h',
+        (ROOT / 'port/linux/src/sha256.h').as_posix())
     planner = (GAME / 'mcc_share_package.c').read_text()
-    code = (ROOT / 'tools/tests/mcc_resource_selection.c').read_text()
+    code = (ROOT / 'tools/tests/mcc_resource_selection.c').read_text().replace('../src/sha256.h',
+        (ROOT / 'port/linux/src/sha256.h').as_posix())
     code = code.replace('/* RESOURCES */', resources).replace('/* PLANNER */',
         '\n'.join(function(planner, n) for n in ('base_resource_copy', 'base_resources')))
     (work / 'driver.c').write_text(code)
@@ -48,8 +51,8 @@ def build_resource_tool(work, android=False):
     if android:
         # (the same driver as Android builds it: its host hash jobs in play)
         (work / 'android.c').write_text('#define HALO_ANDROID 1\n#include "driver.c"\n')
-        return compile_tool(work, [work / 'android.c', package, GAME / 'mcc_sha256.c', work / 'crc.c'])
-    return compile_tool(work, [work / 'driver.c', package, GAME / 'mcc_sha256.c',
+        return compile_tool(work, [work / 'android.c', package, ROOT / 'port/linux/src/sha256.c', work / 'crc.c'])
+    return compile_tool(work, [work / 'driver.c', package, ROOT / 'port/linux/src/sha256.c',
                               work / 'crc.c'])
 
 
@@ -61,7 +64,7 @@ def resource_tool(tmp_path_factory):
 def test_early_failure_cancels_no_host_job(tmp_path):
     # (a check failing before its host job is set must not cancel the host's job 0)
     tool = build_resource_tool(tmp_path, android=True)
-    result = subprocess.run([str(tool), 'early_failure'], capture_output=True, text=True, cwd=tmp_path)
+    result = subprocess.run([str(tool), 'early_failure'], capture_output=True, text=True, cwd=tmp_path)  # noqa: PLW1510
     assert result.returncode == 0, result.stderr
     assert result.stdout == 'none 0\n'
 
@@ -89,5 +92,5 @@ def test_local_resources(resource_tool, tmp_path, case):
     if case == 'all_mismatch':
         (tmp_path / 'mcc_maps/_shared/singleplayer/sounds.map').write_bytes(resource(b'mid!'))
         (tmp_path / 'mcc_maps/_shared/multiplayer/bitmaps.map').write_bytes(resource(b'end!', 1))
-    result = subprocess.run([str(resource_tool), case], cwd=tmp_path, capture_output=True, text=True)
+    result = subprocess.run([str(resource_tool), case], cwd=tmp_path, capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, result.stderr

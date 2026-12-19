@@ -58,13 +58,13 @@ def _check_common(out):
 
 
 def test_appdir_x86_64(tmp_path):
-    out = _stage("x86_64", ["halo", "libSDL3.so.0", "SDL3-LICENSE.txt"], tmp_path)
-    for name in ("halo", "libSDL3.so.0", "SDL3-LICENSE.txt"):
+    out = _stage("x86_64", ["opence", "libSDL3.so.0", "SDL3-LICENSE.txt"], tmp_path)
+    for name in ("opence", "libSDL3.so.0", "SDL3-LICENSE.txt"):
         assert (out / "usr/bin" / name).is_file()
     _check_common(out)
     apprun = (out / "AppRun").read_text()
     assert apprun.startswith("#!/bin/sh\n")
-    assert 'exec "$HERE/usr/bin/halo" "$@"' in apprun
+    assert 'exec "$HERE/usr/bin/opence" "$@"' in apprun
     assert "HALO_DATA_ROOT" in apprun
     assert "HALO_CONFIG_FILE" in apprun
 
@@ -86,13 +86,13 @@ def test_pack_appimage(tmp_path, monkeypatch):
 
 
 def test_appdir_armv7(tmp_path):
-    out = _stage("armv7", ["halo", "libSDL3.so.0", "libSDL3.so"], tmp_path)
-    for name in ("halo", "libSDL3.so.0", "libSDL3.so"):
+    out = _stage("armv7", ["opence", "libSDL3.so.0", "libSDL3.so"], tmp_path)
+    for name in ("opence", "libSDL3.so.0", "libSDL3.so"):
         assert (out / "usr/bin" / name).is_file()
     _check_common(out)
     apprun = (out / "AppRun").read_text()
     assert apprun.startswith("#!/bin/sh\n")
-    assert 'exec "$HERE/usr/bin/halo" "$@"' in apprun
+    assert 'exec "$HERE/usr/bin/opence" "$@"' in apprun
     # (it must find the SDL3 beside it: the executable has no search path of its own)
     assert 'LD_LIBRARY_PATH="$HERE/usr/bin' in apprun
 
@@ -114,18 +114,18 @@ def test_pack_appimage_armv7(tmp_path, monkeypatch):
 
 def test_flatpak_rejects_armv7(tmp_path):
     with pytest.raises(SystemExit):
-        _manifest("armv7", ["halo", "libSDL3.so.0"], tmp_path)
+        _manifest("armv7", ["opence", "libSDL3.so.0"], tmp_path)
 
 
 def test_appdir_aarch64(tmp_path):
-    out = _stage("aarch64", ["halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
-    for name in ("halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"):
+    out = _stage("aarch64", ["halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
+    for name in ("halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"):
         assert (out / "usr/bin" / name).is_file()
     _check_common(out)
     apprun = (out / "AppRun").read_text()
     assert apprun.startswith("#!/bin/sh\n")
     assert "LD_LIBRARY_PATH" in apprun
-    assert "usr/bin/halo_guest.elf" in apprun
+    assert "usr/bin/opence_guest.elf" in apprun
     assert 'exec "$HERE/usr/bin/halo_host" "$@"' in apprun
 
 
@@ -158,10 +158,10 @@ def _check_flatpak_common(manifest):
 
 
 def test_flatpak_manifest_x86_64(tmp_path):
-    manifest = _manifest("x86_64", ["halo", "libSDL3.so.0", "SDL3-LICENSE.txt"], tmp_path)
+    manifest = _manifest("x86_64", ["opence", "libSDL3.so.0", "SDL3-LICENSE.txt"], tmp_path)
     module = _check_flatpak_common(manifest)
     paths = [s["path"] for s in module["sources"]]
-    for name in ("halo", "libSDL3.so.0", "SDL3-LICENSE.txt"):
+    for name in ("opence", "libSDL3.so.0", "SDL3-LICENSE.txt"):
         assert name in paths
     commands = "\n".join(module["build-commands"])
     assert "exec /app/bin/halo " in commands
@@ -179,10 +179,10 @@ def test_flatpak_manifest_x86_64(tmp_path):
 
 
 def test_flatpak_manifest_aarch64(tmp_path):
-    manifest = _manifest("aarch64", ["halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
+    manifest = _manifest("aarch64", ["halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
     module = _check_flatpak_common(manifest)
     paths = [s["path"] for s in module["sources"]]
-    for name in ("halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"):
+    for name in ("halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"):
         assert name in paths
     assert "add-extensions" not in manifest
     commands = "\n".join(module["build-commands"])
@@ -239,9 +239,9 @@ def test_package_builds_are_release_builds():
 def test_package_jobs_check_what_they_pack():
     text = (ROOT / ".github" / "workflows" / "linux-packages.yml").read_text()
     # the glibc floors port/linux/README.md gives, for the three AppImages
-    assert "check_glibc.py 2.29 bin/halo bin/libSDL3.so.0" in text
+    assert "check_glibc.py 2.29 bin/opence bin/libSDL3.so.0" in text
     assert "check_glibc.py 2.38 bin/halo_host bin/libSDL3.so.0" in text
-    assert "check_glibc.py 2.38 bin/halo bin/libSDL3.so.0" in text
+    assert "check_glibc.py 2.38 bin/opence bin/libSDL3.so.0" in text
     # and the two Flatpaks run in their sandbox
     assert text.count("name: Check the Flatpak") == 2
     assert "test -d /app/lib/i386-linux-gnu/GL && ldd /app/bin/halo" in text

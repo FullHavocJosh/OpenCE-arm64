@@ -6,15 +6,14 @@ its production epoch gate to real replica lifecycle and damage handlers.
 import re
 
 import pytest
-
 from harness import build, constant, enum_with, function, mutated, read, run, structure
 
 
 def define_value(source, name):
     """Keep a simple source constant's expression, including its dependencies."""
-    match = re.search(r"^#define\s+" + re.escape(name) + r"\s+([^\n]+)", source, re.M)
+    match = re.search(r"^#define\s+" + re.escape(name) + r"\s+([^\n]+)", source, re.MULTILINE)
     if not match:
-        match = re.search(r"^\s*" + re.escape(name) + r"\s*=\s*([^,\n]+),", source, re.M)
+        match = re.search(r"^\s*" + re.escape(name) + r"\s*=\s*([^,\n]+),", source, re.MULTILINE)
     if not match:
         raise LookupError(f"constant declaration not found: {name}")
     return f"#define {name} ({match.group(1)})"
@@ -37,7 +36,7 @@ def generated(fault=None):
               f"#define TAG_STRING_LENGTH {constant(read('source/tag_files/tag_files.h'), 'TAG_STRING_LENGTH')}",
               f"#define MAXIMUM_WEAPONS_PER_UNIT {constant(units_h, 'MAXIMUM_WEAPONS_PER_UNIT')}",
               f"#define MAXIMUM_REGIONS_PER_OBJECT {constant(read('source/objects/object_definitions.h'), 'MAXIMUM_REGIONS_PER_OBJECT')}"]
-    config.append(re.search(r"^#define RELIABLE_ENTRIES\(type\) \\\n[^\n]+", distributed_h, re.M).group(0))
+    config.append(re.search(r"^#define RELIABLE_ENTRIES\(type\) \\\n[^\n]+", distributed_h, re.MULTILINE).group(0))
     for source, names in (
         (objects, ("MAXIMUM_CLIENT_RETRIED_INVENTORIES", "INVENTORY_INTERVAL_TICKS", "INVENTORY_REFRESH_TICKS",
                    "EMPTY_INVENTORY_TICKS", "OWN_INVENTORY_MARGIN_TICKS", "MAXIMUM_INVENTORY_GRENADES",
@@ -60,6 +59,7 @@ def generated(fault=None):
         structure(distributed_h, "distributed_message_header"),
         enum_with(read("source/objects/object_types.h"), "_object_mask_all ="),
         enum_with(objects_h, "_object_dead_bit,"),
+        enum_with(objects_h, "_object_header_active_bit = 0"),
         enum_with(objects_h, "_object_connected_to_map_bit,"),
         enum_with(objects_h, "NUMBER_OF_OBJECT_CHANGE_COLORS,"),
         enum_with(units_h, "_unit_active_camouflaged_bit,"),
@@ -111,7 +111,7 @@ def generated(fault=None):
         "unit_kill", "unit_kill_silent", "unit_kill_no_statistics",
         "unit_network_forget_weapon", "unit_network_add_weapon", "unit_network_drop_weapon"))
     code += "\n" + "\n".join(function(objects, name) for name in (
-        "distributed_client_release_item", "distributed_client_delete",
+        "distributed_client_release_item", "distributed_client_let_go", "distributed_client_delete",
         "distributed_client_request_objects", "distributed_client_create_failed",
         "network_objects_expect_live_unit", "distributed_client_own_object",
         "distributed_client_change_valid", "distributed_client_apply_change",
@@ -165,6 +165,7 @@ def test_reconstructed_unit_rejects_old_life_kill():
     "invalid-identifier", "outside-pool", "allocation-failure", "repeat", "retry",
     "inventory", "hierarchy", "late-inventory", "projectiles", "partial-producers", "same-epoch-create", "snapshot-empty", "snapshot-batches",
     "kill-current", "kill-unknown", "kill-invalid-number", "kill-invalid-tag", "kill-invalid-node",
+    "identity-after-boundary",
 ])
 def test_replica_controls(case):
     status, output = run(build("coop_checkpoint_recovery", generated()), case)
@@ -185,6 +186,9 @@ def test_replica_controls(case):
     ("distributed_host_send_inventories_to_machine(machine_index);", "(void)machine_index;", "snapshot-empty"),
     ("if (!distributed_checkpoint_ready())\n\t\treturn;", "(void)0;", "snapshot-empty"),
     ("network_objects_discard_client_effects();", "(void)0;", "partial-producers"),
+    ("\tdistributed_client_send_identity();\n\tdistributed_client_send_build();\n}",
+     ("\tif (objects_client_ready_time != NONE)\n\t{\n\t\tdistributed_client_send_identity();\n"
+     "\t\tdistributed_client_send_build();\n\t}\n}"), "identity-after-boundary"),
     ("network_damage_new_game();", "(void)0;", "partial-producers"),
     ("if (!distributed_checkpoint_synchronized)\n\t\t\t{", "if (TRUE)\n\t\t\t{", "partial-producers"),
     ("short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, RELIABLE_ENTRIES(struct distributed_inventory));",
@@ -193,8 +197,8 @@ def test_replica_controls(case):
      "if (!unit || !unit->unit.grenade_counts[0] || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))\n\t\t\tcontinue;\n\t\tdistributed_inventory_from_unit", "snapshot-empty"),
     ("if (!network_game_distributed_client())\n\t\treturn;\n\tobject_iterator_new(&iterator, _object_mask_projectile, 0);",
      "object_iterator_new(&iterator, _object_mask_projectile, 0);", "projectiles"),
-    ("damage_replay_kill(event->object_index, &damage, event->node_index, event->region_index,\n"
-     "\t\t\t\t\tevent->material_index);", "(void)victim_player_index;", "kill-current"),
+    (("damage_replay_kill(event->object_index, &damage, event->node_index, event->region_index,\n"
+     "\t\t\t\t\tevent->material_index);"), "(void)victim_player_index;", "kill-current"),
 ])
 def test_replica_mutations(before, after, case):
     status, output = run(build("coop_checkpoint_recovery", generated((before, after))), case)

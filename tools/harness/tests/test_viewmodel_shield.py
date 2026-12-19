@@ -8,7 +8,16 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run, structure
+from harness import (
+    CHECK_FAILED,
+    build,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 CASES = ["off", "on", "others", "limit", "distance", "split", "overshield",
          "rasterizer-limit", "rasterizer-stock", "toggle", "replace-player", "color"]
@@ -62,7 +71,7 @@ def plasma_calculation():
 
 
 def define(source, name):
-    match = re.search(r"^#define " + re.escape(name) + r" .*$", source, re.M)
+    match = re.search(r"^#define " + re.escape(name) + r" .*$", source, re.MULTILINE)
     if not match:
         raise LookupError(f"#define not found in the sources: {name}")
     return match.group(0)
@@ -84,7 +93,7 @@ def generated(control=None):
                                                              "OVERSHIELD_EFFECT_ARMS_LENGTH"]] +
                       [structure(overshield, "overshield_effect")])
     code = "\n".join([define(shield, "VIEWMODEL_SHIELD_STAND_OFF"), per_player_state(shield)] +
-                     [function(overshield, name) for name in ["overshield_effect_arms_values",
+                     [function(overshield, name) for name in ["overshield_effect_intensity", "overshield_effect_arms_values",
                                                            "overshield_effect_find_values", "overshield_effect_draw"]] +
                      [function(shield, name) for name in ["viewmodel_shield_enabled", "viewmodel_shield_arms_distance",
                                                           "viewmodel_shield_maximum_offset", "viewmodel_shield_apply",

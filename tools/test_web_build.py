@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from tools import ninja_syntax, web_build  # noqa: E402
+from tools import ninja_syntax, web_build
 
 
 @pytest.fixture(autouse=True)
@@ -46,13 +46,13 @@ def graph(release=False, emcc="/opt/emsdk/upstream/emscripten/emcc"):
 def compile_flags(text, source):
     """the cflags of the unit compiled from source"""
     match = re.search(r"^build [^\n]*: web_cc " + re.escape(source.replace(" ", "$ ")) + r"[ \n].*?\n  cflags = ([^\n]*)",
-                      text, re.M | re.S)
+                      text, re.MULTILINE | re.DOTALL)
     assert match, f"{source} is not compiled"
     return match.group(1)
 
 
 def link_flags(text):
-    return re.search(r"^build build/web/site/halo\.js.*?\n  ldflags = ([^\n]*)", text, re.M | re.S).group(1)
+    return re.search(r"^build build/web/site/halo\.js.*?\n  ldflags = ([^\n]*)", text, re.MULTILINE | re.DOTALL).group(1)
 
 
 def test_without_emscripten_the_graph_says_so():
@@ -128,21 +128,21 @@ def test_the_memory_layout_agrees_with_the_sources():
     platform = (ROOT / "port/linux/src/platform.h").read_text()
     base = int(re.search(r"#define PLATFORM_CONTIGUOUS_BASE (0x[0-9A-Fa-f]+)", platform).group(1), 16)
     sizes = re.search(r"#if defined\(HALO_ARM64_GUEST\) \|\| defined\(HALO_WEB\).*?#define PLATFORM_CONTIGUOUS_SIZE "
-                      r"(0x[0-9A-Fa-f]+)", platform, re.S)
+                      r"(0x[0-9A-Fa-f]+)", platform, re.DOTALL)
     assert sizes, "platform.h gives the web build the 128 MB window"
     assert web_build.WEB_MEMORY_BYTES == base + int(sizes.group(1), 16)
     memory = (ROOT / "port/web/src/web_memory.h").read_text()
     assert "#define WEB_HEAP_LIMIT CUSTOM_EDITION_TAG_CACHE_ADDRESS" in memory
     formats = (ROOT / "port/linux/game/cache_file_formats.h").read_text()
     ce = int(re.search(r"#define CUSTOM_EDITION_TAG_CACHE_ADDRESS (0x[0-9A-Fa-f]+)", formats).group(1), 16)
-    assert ce < 0x42000000 < 0x74000000 < base
+    assert ce < 0x42000000 < 0x74000000 < base  # noqa: PLR0133
     app = (ROOT / "port/web/site/app.js").read_text()
     assert int(re.search(r"const WEB_MEMORY_BYTES = (0x[0-9A-Fa-f]+)", app).group(1), 16) == web_build.WEB_MEMORY_BYTES
 
 
 def test_the_site_holds_the_page_its_fonts_licences_and_version():
     text = graph()
-    phony = re.search(r"^build web: phony ([^\n]*)", text, re.M).group(1)
+    phony = re.search(r"^build web: phony ([^\n]*)", text, re.MULTILINE).group(1)
     outputs = set(phony.split())
     for name in ("halo.js", "halo.wasm", "version.json", "licenses.txt", "fonts/OpenCE-Regular.ttf",
                  "fonts/Overpass-750.ttf", "fonts/Overpass-900.ttf"):
@@ -161,15 +161,24 @@ def test_version_json_names_the_build_and_its_files(tmp_path, monkeypatch):
     (site / "icons" / "icon.png").write_bytes(b"png")
     (site / ".nojekyll").write_text("")
     monkeypatch.setenv("HALO_BUILD_NUMBER", "321")
+    monkeypatch.setenv("HALO_BUILD_VERSION", "1.0.9")
     monkeypatch.setenv("GITHUB_SHA", "0123abc")
     version = stamp_version.stamp(site / "version.json", [site / "halo.js", site / "icons" / "icon.png",
                                                           site / ".nojekyll"], "release")
     written = json.loads((site / "version.json").read_text())
     assert written == version
+    assert written["release"] == "1.0.9"
     assert written["build"] == 321 and written["commit"] == "0123abc" and written["flavor"] == "release"
     assert written["files"] == ["halo.js", "icons/icon.png"]
     limits = (ROOT / "port/linux/include/halo_port_limits.h").read_text()
     assert written["network_version"] == int(re.search(r"HALO_PORT_NETWORK_VERSION (\d+)", limits).group(1))
+    assert written["network_version_min"] == max(int(re.search(rf"HALO_PORT_NETWORK_VERSION_{name} (\d+)", limits).group(1))
+                                                 for name in ("OLDEST", "OLDEST_MCC"))
+    monkeypatch.setenv("HALO_BUILD_VERSION", "1.0.9a")
+    hotfix = stamp_version.stamp(site / "version.json", [site / "halo.js", site / "icons" / "icon.png",
+                                                         site / ".nojekyll"], "release")
+    assert hotfix["version"] != written["version"]
+    monkeypatch.setenv("HALO_BUILD_VERSION", "1.0.9")
     (site / "halo.js").write_text("js changed")
     again = stamp_version.stamp(site / "version.json", [site / "halo.js", site / "icons" / "icon.png"], "release")
     assert again["version"] != written["version"]
@@ -190,7 +199,7 @@ def test_the_sockets_inside_the_page(tmp_path):
     subprocess.run([compiler, "-std=gnu11", "-Wall", "-g", "-pthread", f"-I{ROOT / 'port/linux/src'}",
                     str(ROOT / "port/web/tests/web_net_test.c"), str(ROOT / "port/web/src/web_net.c"),
                     "-o", str(program)], check=True)
-    result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)
+    result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)  # noqa: PLW1510
     assert result.returncode == 0, result.stderr
     assert "web_net: ok" in result.stdout
 

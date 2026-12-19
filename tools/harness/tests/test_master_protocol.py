@@ -15,7 +15,18 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, ROOT, build, constant, enum_with, function, mutated, read, run, structure  # noqa: E402
+from harness import (
+    CHECK_FAILED,
+    ROOT,
+    build,
+    constant,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 HERE = Path(__file__).resolve().parent
 CHECKOUT_VECTORS = ROOT.parent / "opence-master-server" / "testdata" / "vectors.json"
@@ -105,21 +116,21 @@ NEGATIVE_CONTROLS = {
                              "take_list", "take-list"),
     "take-list-publisher-long": (("publisher[P2P_LISTING_PUBLISHER_SIZE] = 0;", "publisher[sizeof(publisher) - 1] = 0;"),
                                  "take_list", "take-list"),
-    "take-list-other-master": (("dedicated,\n\t\t\tmaster_key_id);", 'dedicated,\n\t\t\t(const unsigned char *)"wrongmas");'),
+    "take-list-other-master": (("dedicated,\n\t\t\tmaster_key_id, server_id);", 'dedicated,\n\t\t\t(const unsigned char *)"wrongmas", server_id);'),
                                "take_list", "take-list"),
     "take-list-never-dedicated": (('server_json_member(&document, entry, "dedicated")',
                                    'server_json_member(&document, entry, "no such field")'), "take_list", "take-list"),
     "listing-unlabelled": (("memcpy(data, signature_label, sizeof(signature_label) - 1);\n\tmemcpy(data + sizeof",
                             "memset(data, 0, sizeof(signature_label) - 1);\n\tmemcpy(data + sizeof"), "listing_signed",
                            "listing-read"),
-    "listing-signs-less": (("bytes, (size_t)listing->signed_size);", "bytes, (size_t)listing->signed_size - 1);"),
+    "listing-signs-less": ((" + listing->signed_size,", " + listing->signed_size - 1,"),
                            "listing_signed", "listing-read"),
     "listing-any-format": (("bytes[2] != LISTING_FORMAT)", "0)"), "listing_read", "listing-bounds"),
     "listing-names-long": (("if (length > maximum || *offset + length > size)", "if (*offset + length > size)"),
                            "get_text", "listing-bounds"),
-    "listing-trailing-taken": (("if (offset + P2P_SIGNATURE_SIZE != size)", "if (offset + P2P_SIGNATURE_SIZE > size)"),
+    "listing-trailing-taken": (("STAMP_SIZE + P2P_SIGNATURE_SIZE != size", "STAMP_SIZE + P2P_SIGNATURE_SIZE > size"),
                                "listing_read", "listing-bounds"),
-    "listing-kind-lost": (("listing->kind = offset < size ? bytes[offset] : 0;", "listing->kind = 0;"), "listing_read",
+    "listing-kind-lost": (("listing->kind = bytes[offset];", "listing->kind = 0;"), "listing_read",
                           "listing-read"),
     "publish-signs-bare-path": (('snprintf(signed_path, sizeof(signed_path), "%s%s", base_path ? base_path : "", path);',
                                  'snprintf(signed_path, sizeof(signed_path), "%s", path);'), "publish_to",
@@ -148,9 +159,9 @@ NEGATIVE_CONTROLS = {
     "probe-sources-one": (("if (master.source_seconds[index] != second)\n\t\t{", "if (1)\n\t\t{"),
                           "probe_source_allowed", "probe-sources"),
     "probe-nonce-last-only": (("for (index = 0; index < REMEMBERED_NONCES; index++)\n\t{\n\t\tif (master.nonce_seconds",
-                               "for (index = (master.next_nonce + REMEMBERED_NONCES - 1) % REMEMBERED_NONCES; "
+                               ("for (index = (master.next_nonce + REMEMBERED_NONCES - 1) % REMEMBERED_NONCES; "
                                "index == (master.next_nonce + REMEMBERED_NONCES - 1) % REMEMBERED_NONCES; index++)"
-                               "\n\t{\n\t\tif (master.nonce_seconds"), "server_master_probe", "probe-nonces"),
+                               "\n\t{\n\t\tif (master.nonce_seconds")), "server_master_probe", "probe-nonces"),
 }
 
 # a vector the code disagrees with: the case and why (docs/master_protocol.md)
@@ -231,7 +242,7 @@ def crypto_includes():
                      "void p2p_hex(const unsigned char *bytes, int size, char *text);\n" + section)
     posix = read("port/linux/src/posix.h")
     posix_stub = "typedef unsigned long posix_ulong;\n" + \
-        re.search(r"^void posix_random_bytes\([^;]*\);", posix, re.M).group(0) + "\n"
+        re.search(r"^void posix_random_bytes\([^;]*\);", posix, re.MULTILINE).group(0) + "\n"
     server_json = read("port/linux/src/server_json.c")
     if server_json.count('#include "../../third_party/jsmn/jsmn.h"') != 1:
         raise LookupError("server_json.c no longer includes jsmn as it did")
@@ -242,6 +253,8 @@ def crypto_includes():
         ("monocypher-ed25519.h", read("port/third_party/monocypher/monocypher-ed25519.h")),
         ("monocypher.inc", read("port/third_party/monocypher/monocypher.c")),
         ("monocypher_ed25519.inc", read("port/third_party/monocypher/monocypher-ed25519.c")),
+        ("sha256.h", read("port/linux/src/sha256.h")),
+        ("sha256.inc", read("port/linux/src/sha256.c")),
         ("p2p_crypto.inc", read("port/linux/src/p2p_crypto.c")),
         ("jsmn.h", read("port/third_party/jsmn/jsmn.h")),
         ("server_json.h", read("port/linux/src/server_json.h")),
@@ -255,13 +268,14 @@ def generated(fault=None, faulty_function=None):
     lists = read("port/linux/src/master_list.c")
     publisher = read("port/linux/src/server_master.c")
     lobby = read("port/linux/src/p2p_lobby.c")
-    state = re.search(r"^static struct\s*\{.*?^\} master;", publisher, re.M | re.S)
+    state = re.search(r"^static struct\s*\{.*?^\} master;", publisher, re.MULTILINE | re.DOTALL)
     if not state:
         raise LookupError("server_master.c's state (static struct { ... } master;) not found")
-    label = re.search(r"^static const char signature_label\[\] = \"[^\"]*\";", lobby, re.M)
+    label = re.search(r"^static const char signature_label\[\] = \"[^\"]*\";", lobby, re.MULTILINE)
     if not label:
         raise LookupError("p2p_lobby.c's signature_label not found")
-    config = ""
+    limit = constant(read("port/linux/include/halo_port_limits.h"), "HALO_PORT_MAXIMUM_NETWORK_PLAYERS")
+    config = f"#define HALO_PORT_MAXIMUM_NETWORK_PLAYERS {limit}\n"
     for name in ("FRESH_SECONDS", "MAXIMUM_ENTRIES", "MAXIMUM_LISTING"):
         config += f"#define {name} {constant(lists, name)}\n"
     for name in ("PROBE_ANSWERS_PER_SECOND", "PROBE_ANSWERS_PER_ADDRESS", "REMEMBERED_NONCES", "REMEMBERED_SOURCES",
@@ -269,6 +283,7 @@ def generated(fault=None, faulty_function=None):
         config += f"#define {name} {constant(publisher, name)}\n"
     config += structure(read("port/linux/src/update.h"), "update_response") + "\n"
     config += structure(publisher, "master") + "\n" + state.group(0) + "\n"
+    config += enum_with(read("port/linux/src/p2p.h"), "P2P_MAP_UNKNOWN") + "\n"
     config += enum_with(lobby, "LISTING_FORMAT = 1") + "\n" + label.group(0) + "\n" + structure(lobby, "listing") + "\n"
     text = ""
     for path, names in SOURCES.items():
@@ -300,5 +315,5 @@ def test_case(case):
 @pytest.mark.parametrize("control", NEGATIVE_CONTROLS)
 def test_negative_control(control):
     fault, faulty_function, case = NEGATIVE_CONTROLS[control]
-    status, output = run(build("master_protocol", generated(fault, faulty_function)), case)
+    status, _output = run(build("master_protocol", generated(fault, faulty_function)), case)
     assert status == CHECK_FAILED, f"the code with a fault ({control}) passed '{case}': the test cannot see it"

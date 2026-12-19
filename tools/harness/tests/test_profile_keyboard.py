@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run  # noqa: E402
+from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run
 
 CASES = ['done', 'cancel', 'external-close', 'dispose', 'initialize',
-         'invalid-name', 'duplicate-name', 'field-owner', 'reopen', 'launch-failure', 'held-enter']
+         'invalid-name', 'duplicate-name', 'field-owner', 'reopen', 'launch-failure', 'held-enter', 'map-tabs']
 
 
 def generated(fault=False):
@@ -18,7 +18,7 @@ def generated(fault=False):
     config = '\n'.join(enum_with(vk, member) for member in
                        ['VIRTUAL_KEYBOARD_ROW_COUNT', '_vkey_done', '_ui_audio_feedback_none'])
     config += '\n' + '\n'.join(re.findall(r'^#define XINPUT_GAMEPAD_\w+ [^\n]+',
-                                         read('port/include/xdk/xdk_xbox.h'), re.M))
+                                         read('port/include/xdk/xdk_xbox.h'), re.MULTILINE))
     keyboard = function(inputs, 'keyboard_gamepad')
     names = sorted(set(re.findall(r'SDL_SCANCODE_\w+', keyboard + function(inputs, 'typing_gamepad'))))
     config += '\nenum {' + ','.join(names) + ', TEST_SCANCODE_COUNT};\n'
@@ -27,7 +27,7 @@ def generated(fault=False):
     names = ['text_typing_update', 'platform_text_typing', 'platform_text_field',
              'analog', 'typing_gamepad', 'keyboard_gamepad', 'keys_held_over_switch']
     # (keyboard_gamepad's join keys: xinput_sdl.c's own globals, the 4-way ADD PLAYER screen's)
-    code = re.search(r'^static BOOL keyboard_join_down[^\n]*\n', inputs, re.M).group(0)
+    code = re.search(r'^static BOOL keyboard_join_down[^\n]*\n', inputs, re.MULTILINE).group(0)
     code += '\n'.join(function(inputs, name) for name in names) + '\n'
     if fault == 'held-enter':
         code, count = re.subn(r' \| \(text_typing \? [24] : 0\)', '', code)

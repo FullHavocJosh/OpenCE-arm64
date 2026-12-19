@@ -16,9 +16,11 @@ forward slashes (main_menu/main_menu); the root is the main menu.
 
 The bitmaps are drawn from the high-res redraws (--redraws, hand-made SVGs
 in the PC bitmaps' layout), copied to port/assets/menus/svg, at up to 4
-times their size. The pictures with no redraw (renders, screenshots, logos)
-are the Xbox map's bitmap of the same name, where it has the same pictures
-in the same order (XBOX_BITMAPS: the player's own ui.map draws them, and
+times their size. A redraw may instead be a painted PNG, at a whole multiple
+of the part of its frame the widgets show (PAINTED_PLATFORMS). The pictures
+with no redraw (renders, screenshots, logos) are the Xbox map's bitmap of
+the same name, where it has the same pictures in the same order
+(XBOX_BITMAPS: the player's own ui.map draws them, and
 nothing is shipped), else the --placeholder image, fitted to each frame
 where the PC version's picture is (--pictures: only their bounds are read),
 else to the part of it the widgets show;
@@ -42,14 +44,14 @@ import struct
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Optional
 from xml.sax.saxutils import quoteattr
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hud_assets import bleed, render_svg  # noqa: E402
-import port_settings  # noqa: E402
+import port_settings
+from hud_assets import bleed, render_svg
 
 ROOT = Path(__file__).resolve().parent.parent
 MENUS = ROOT / "port/assets/menus"
@@ -79,6 +81,9 @@ LEFT_OUT = {
 # below Co-op, keeping its 32-unit highlight inside the description panel's
 # bottom curve (port_settings.WIDGET_PATCHES)
 CHILD_OFFSETS = {
+    # King's time limit follows the number of hills.
+    ((f"ui\\shell\\{port_settings.KOTH_EDIT}\\koth_options_menu").replace("/", "\\"),
+     (f"ui\\shell\\{port_settings.PLAYLIST_EDIT}\\ctf_edit\\op_time_limit").replace("/", "\\")): (54, 193),
     # the server browser's source tab (ALL GAMES, DEDICATED, P2P GAMES), 20
     # units wider than CE's for its words (port_settings.WIDGET_PATCHES): 9
     # units left, so that its words and arrows are centred in the tab the
@@ -91,6 +96,10 @@ CHILD_OFFSETS = {
     **{("ui\\shell\\main_menu\\settings_select\\multiplayer_setup\\player_options_edit\\player_options_menu",
         f"ui\\shell\\main_menu\\settings_select\\multiplayer_setup\\player_options_edit\\op_{row}"): (54, 73 + 27 * index)
        for index, row in enumerate(port_settings.PLAYER_OPTIONS_ROWS)},
+    # Vehicle Options' eleven rows fit above the help and button bar.
+    **{(f"ui\\shell\\{port_settings.VEHICLE_EDIT}\\vehicle_options_menu".replace("/", "\\"),
+        f"ui\\shell\\{port_settings.VEHICLE_EDIT}\\op_{row}".replace("/", "\\")): (54, y)
+       for row, y in port_settings.VEHICLE_OPTION_ROW_Y.items()},
     ("ui\\shell\\main_menu\\main_menu_select_list", "ui\\shell\\main_menu\\main_menu_item_quit_game"):
         port_settings.QUIT_ITEM_PLACE,
     ("ui\\shell\\main_menu\\multiplayer_type_select\\multiplayer_type_select_list",
@@ -119,6 +128,12 @@ CHILD_OFFSETS = {
 }
 SCALE = 4
 MAXIMUM_SIZE = 2048
+# a painted redraw (a PNG, not an SVG): the desktop draws it at its own
+# size, so that it stays sharp on a 4K screen; the other platforms, whose
+# textures stay within MAXIMUM_SIZE, draw it reduced by a whole factor,
+# averaged over each area in linear light (which rings at no edge, as a
+# Lanczos filter would)
+PAINTED_PLATFORMS = ("desktop", "android web")
 # the PC fonts this engine's map lacks, and the font drawn instead
 FONTS = {"ui\\gamespy": "ui\\small_ui", "ui\\ticker": "ui\\small_ui"}
 
@@ -147,7 +162,7 @@ REPLACE = [None, "controller", "build_number", "pid"]
 XBOX_BITMAPS = {
     "ui\\shell\\bitmaps\\colors_sm", "ui\\shell\\bitmaps\\mp_map_grafix", "ui\\shell\\bitmaps\\sp_levels",
     "ui\\shell\\main_menu\\difficulty_select\\difficulty_options",
-    "ui\\shell\\main_menu\\difficulty_select\\difficulty_options_small", "ui\\shell\\main_menu\\halo_logo",
+    "ui\\shell\\main_menu\\difficulty_select\\difficulty_options_small",
     "ui\\shell\\main_menu\\settings_select\\player_setup\\player_profile_edit\\color_edit\\player_color_marine_large",
 }
 # the frames with no redraw that are drawn from a frame of the Xbox map's
@@ -193,11 +208,11 @@ WIRED = {
 class Tags:
     """HEK tags (big-endian), read with invader's definitions"""
 
-    BASIC = {"int8": 1, "uint8": 1, "int16": 2, "uint16": 2, "int32": 4, "uint32": 4, "float": 4, "Fraction": 4,
+    BASIC = {"int8": 1, "uint8": 1, "int16": 2, "uint16": 2, "int32": 4, "uint32": 4, "float": 4, "Fraction": 4,  # noqa: RUF012
              "Angle": 4, "TagFourCC": 4, "TagID": 4, "Pointer": 4, "Index": 2, "Point2D": 8, "Point2DInt": 4,
              "Rectangle2D": 8, "ColorARGB": 16, "ColorRGB": 12, "TagString": 32, "TagDependency": 16,
              "TagReflexive": 12, "TagDataOffset": 20}
-    STRUCTS = {"ui_widget_definition": "UIWidgetDefinition", "bitmap": "Bitmap",
+    STRUCTS = {"ui_widget_definition": "UIWidgetDefinition", "bitmap": "Bitmap",  # noqa: RUF012
                "unicode_string_list": "UnicodeStringList"}
 
     def __init__(self, tags: Path, definitions: Path):
@@ -341,8 +356,22 @@ def bounds_text(bounds: tuple) -> str:
 # ---------- the art
 
 
+def write_port_frame(name: str, index: int, text: str) -> str:
+    svg = MENUS / "port_svg" / f"{name}__{index}.svg"
+    svg.parent.mkdir(parents=True, exist_ok=True)
+    svg.write_text(text)
+    png = f"ce/port/{name}__{index}.png"
+    (MENUS / png).parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(render_svg(svg, SCALE), "RGBA").save(MENUS / png, optimize=True)
+    return png
+
+
+def write_lan_direct_background() -> str:
+    return write_port_frame(port_settings.LAN_DIRECT_BACKGROUND, 0, port_settings.lan_direct_background_svg())
+
+
 class Art:
-    def __init__(self, tags: Tags, redraws: Path, placeholder: Path, shown: dict, pictures: Optional[Path]):
+    def __init__(self, tags: Tags, redraws: Path, placeholder: Path, shown: dict, pictures: Path | None):
         self.tags, self.redraws, self.shown, self.pictures_folder = tags, redraws, shown, pictures
         self.placeholder = Image.open(placeholder).convert("RGBA")
         self.pictures = []  # (frame, size, PC picture) of the frames drawn as the placeholder
@@ -359,7 +388,7 @@ class Art:
         from PIL import ImageDraw, ImageFont
         scale = SCALE
         probe = ImageFont.truetype(str(TITLE_FONT), 1000)
-        left, top, right, bottom = probe.getbbox("H")
+        _left, top, _right, bottom = probe.getbbox("H")
         font = ImageFont.truetype(str(TITLE_FONT), round(port_settings.TITLE_CAP * scale * 1000 / (bottom - top)))
         width = font.getlength(text) / scale
         svg = MENUS / "port_svg" / f"{name}.svg"
@@ -383,12 +412,7 @@ class Art:
         width, height) written to port_svg/ and drawn"""
         lines = [f"\t<bitmap{attributes([('name', name)])}>"]
         for index, (text, width, height) in enumerate(frames):
-            svg = MENUS / "port_svg" / f"{name}__{index}.svg"
-            svg.parent.mkdir(parents=True, exist_ok=True)
-            svg.write_text(text)
-            png = f"ce/port/{name}__{index}.png"
-            (MENUS / png).parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(render_svg(svg, SCALE), "RGBA").save(MENUS / png, optimize=True)
+            png = write_port_frame(name, index, text)
             self.pngs.append(png)
             lines.append(f"\t\t<frame{attributes([('png', png), ('width', width), ('height', height)])}/>")
         lines.append("\t</bitmap>")
@@ -418,6 +442,12 @@ class Art:
                 self.xbox_frames.append((name, tag, XBOX_FRAMES[name]))
                 lines.append(f"\t\t<frame{attributes([('map', tag), ('index', XBOX_FRAMES[name])])}/>")
                 continue
+            painted = self.painted(relative, index, len(data), width, height, self.shown.get(tag, []))
+            if painted:
+                for png, platform, shown_width, shown_height in painted:
+                    self.pngs.append(png)
+                    lines.append(f"\t\t<frame{attributes([('png', png), ('width', shown_width), ('height', shown_height), ('platform', platform)])}/>")
+                continue
             png = f"ce/{relative}__{index}.png"
             self.draw(relative, index, len(data), width, height, MENUS / png, self.shown.get(tag, []))
             self.pngs.append(png)
@@ -428,6 +458,38 @@ class Art:
             lines.append(f"\t\t<frame{attributes([('map', source), ('index', index), ('width', width), ('height', height), ('x', x or None), ('y', y or None)])}/>")
         lines.append("\t</bitmap>")
         return "\n".join(lines)
+
+    def painted(self, relative: str, index: int, count: int, width: int, height: int, shown: list) -> list:
+        """a painted redraw's frames, (png, platform, width, height), or none:
+        the PNG covers the part of its frame the widgets show (as a
+        placeholder does), at a whole multiple of it; the desktop's is the
+        PNG, the other platforms' it reduced to fit MAXIMUM_SIZE
+        (PAINTED_PLATFORMS)"""
+        for name in self.frame_sources(relative, index, count):
+            source = self.redraws / f"{name}.png"
+            if not source.is_file():
+                continue
+            copy = SVG_COPIES / f"{name}.png"
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, copy)
+            shown_width = min([width] + [w for w, _ in shown])
+            shown_height = min([height] + [h for _, h in shown])
+            with Image.open(copy) as picture:
+                image = np.asarray(picture.convert("RGBA"))
+            scale = image.shape[1] // shown_width
+            if scale < 1 or image.shape[:2] != (shown_height * scale, shown_width * scale):
+                sys.exit(f"{source}: {image.shape[1]}x{image.shape[0]}, not a whole multiple of "
+                         f"{shown_width}x{shown_height}")
+            small = max([factor for factor in range(1, scale + 1)
+                         if scale % factor == 0 and max(shown_width, shown_height) * factor <= MAXIMUM_SIZE] or [1])
+            frames = []
+            for platform, factor in zip(PAINTED_PLATFORMS, (scale, small)):
+                png = f"ce/{relative}__{index}.png" if factor == scale else f"ce/{relative}__{index}_{factor}x.png"
+                (MENUS / png).parent.mkdir(parents=True, exist_ok=True)
+                Image.fromarray(bleed(area_reduce(image, scale // factor)), "RGBA").save(MENUS / png, optimize=True)
+                frames.append((png, platform, shown_width, shown_height))
+            return frames if small < scale else [(frames[0][0], None, shown_width, shown_height)]
+        return []
 
     def draw(self, relative: str, index: int, count: int, width: int, height: int, output: Path,
              shown: list) -> None:
@@ -465,6 +527,23 @@ class Art:
         image.paste(picture, ((area[0] + area[2] - picture.width) // 2, (area[1] + area[3] - picture.height) // 2))
         image.save(output, optimize=True)
         self.pictures.append((output.relative_to(MENUS).as_posix(), width, height, f"{name}.png"))
+
+
+def area_reduce(image: np.ndarray, factor: int) -> np.ndarray:
+    """an RGBA picture made factor times smaller: each texel the mean of the
+    factor x factor it covers, in linear light, weighted by their alpha"""
+    if factor == 1:
+        return image
+    values = image.astype(np.float64) / 255
+    alpha = values[:, :, 3:]
+    linear = np.where(values[:, :, :3] <= 0.04045, values[:, :, :3] / 12.92,
+                      ((values[:, :, :3] + 0.055) / 1.055) ** 2.4) * alpha
+    height, width = image.shape[0] // factor, image.shape[1] // factor
+    mean = np.concatenate([linear, alpha], 2).reshape(height, factor, width, factor, 4).mean((1, 3))
+    covered = mean[:, :, 3:]
+    linear = np.where(covered > 0, mean[:, :, :3] / np.maximum(covered, 1e-12), 0)
+    encoded = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
+    return np.clip(np.round(np.concatenate([encoded, covered], 2) * 255), 0, 255).astype(np.uint8)
 
 
 # ---------- the widgets
@@ -517,7 +596,7 @@ def widget_xml(tag: str, widget: dict, tags: Tags, functions: list, inputs: list
         pairs.append(("font", font))
     alpha, red, green, blue = widget["text color"]
     if (alpha, red, green, blue) != (0, 0, 0, 0):
-        pairs.append(("color", "#%02X%02X%02X%02X" % tuple(round(c * 255) for c in (alpha, red, green, blue))))
+        pairs.append(("color", "#{:02X}{:02X}{:02X}{:02X}".format(*tuple(round(c * 255) for c in (alpha, red, green, blue)))))
     pairs += [
         ("align", ALIGN[widget["justification"]] if widget["justification"] else None),
         ("text_flags", flag_names(widget["flags 1"], TEXT_FLAGS)),
@@ -598,6 +677,34 @@ def engine_names(source: Path, start: str, count: int) -> list:
     return re.findall(r'"([^"\\]*)"', text[:text.index("}")])[:count]
 
 
+def lobby_flag(art):
+    """The CTF redraw's flag on its own, white so each side can tint it."""
+    drawing = (MENUS / "svg/shell/bitmaps/game_type_grafix__0.svg").read_text()
+    flag = next(line for line in drawing.splitlines() if line.startswith("<path ") and 'fill="#000000"' in line)
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="22" viewBox="23 7 118 107">\n'
+           + flag.replace("#000000", "#ffffff") + "\n</svg>\n")
+    return art.port_picture("lobby/flag", [(svg, 24, 22)])
+
+
+def lobby_star(art):
+    frames = []
+    for fill in ("none", "#fff"):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28">\n'
+               '  <path transform="translate(0 .5)" d="M14 2 L17.7 9.8 L26 10.9 L20 16.8 L21.5 25 L14 21 L6.5 25 L8 16.8 L2 10.9 L10.3 9.8 Z"\n'
+               f'    stroke="#fff" stroke-width="2.6" stroke-linejoin="round" fill="{fill}"/>\n</svg>\n')
+        frames.append((svg, 28, 28))
+    return art.port_picture("lobby/star", frames)
+
+
+def lobby_highlight(art):
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="152" height="34">\n'
+           '  <defs><filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="152" height="34">\n'
+           '    <feGaussianBlur stdDeviation="5.5 4.2"/>\n'
+           '  </filter></defs>\n'
+           '  <rect x="16" y="13" width="120" height="8" rx="4" fill="#fff" filter="url(#glow)"/>\n</svg>\n')
+    return art.port_picture("lobby/highlight", [(svg, 152, 34)])
+
+
 def pause_art(art):
     lines = []
     for piece in ("left", "center", "right"):
@@ -605,6 +712,12 @@ def pause_art(art):
         heights += list(port_settings.PAUSE_BOX_EXTRA_HEIGHTS)
         lines.append(art.port_picture(f"pause/pausebox_{piece}", [
             (port_settings.pause_box_svg(piece, height), 4 if piece == "center" else 16, 256) for height in heights]))
+    for piece in ("left", "center", "right"):
+        name = f"pause/teambox_{piece}"
+        width = 4 if piece == "center" else 16
+        frames = [((MENUS / "port_svg" / f"{name}__{index}.svg").read_text(), width, 256)
+                  for index in range(2)]
+        lines.append(art.port_picture(name, frames))
     for piece in ("left", "center", "right"):
         lines.append(art.port_picture(f"pause/objectives_{piece}", [
             (port_settings.pause_box_svg(piece, height, header=True), 4 if piece == "center" else 16, 256)
@@ -621,7 +734,7 @@ def regenerate_settings():
     regenerate(CE)
     manifest = MENUS / "menus.json"
     data = json.loads(manifest.read_text())
-    files = set(data["files"]) | {"ce/" + name for name in screens}
+    files = set(data["files"]) | {"ce/" + name for name in screens} | {write_lan_direct_background()}
     data["files"] = sorted(name for name in files if name.endswith(".xml")) + sorted(
         name for name in files if not name.endswith(".xml"))
     manifest.write_text(json.dumps(data, indent=1) + "\n")
@@ -666,6 +779,7 @@ def main() -> None:
                 shown[widget[f"list {kind} bitmap"]].append((right - left, bottom - top) if any(widget[f"{kind} bounds"])
                                                             else size)
     art = Art(tags, arguments.redraws, arguments.placeholder, shown, arguments.pictures)
+    art.pngs.append(write_lan_direct_background())
     fonts = Counter()
     # the widgets, a file for each folder of their tags
     folders = defaultdict(list)
@@ -697,8 +811,8 @@ def main() -> None:
         for tag in string_lists}))
     # their bitmaps
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-             "<!-- The PC version's menus' bitmaps, drawn from the redraws, else the PC version's own pictures"
-             " (NON_HANDDRAWN.md; tools/ce_menus.py) -->", "<menus>"]
+             ("<!-- The PC version's menus' bitmaps, drawn from the redraws, else the PC version's own pictures"
+             " (NON_HANDDRAWN.md; tools/ce_menus.py) -->"), "<menus>"]
     lines += [art.bitmap(tag) for tag in sorted(bitmaps)]
     lines += [art.title(name, text) for name, text in sorted(port_settings.TITLES.items())]
     lines += pause_art(art)
@@ -714,6 +828,9 @@ def main() -> None:
     lines.append(art.port_picture("mods/status", port_settings.mod_status_frames(ROOT / "port/assets/icons/lucide")))
     lines.append(art.port_picture("mods/status_small",
                                   port_settings.mod_status_frames(ROOT / "port/assets/icons/lucide", 16)))
+    lines.append(lobby_flag(art))
+    lines.append(lobby_highlight(art))
+    lines.append(lobby_star(art))
     # (nothing: what a game map draws for a frame of ui.map's it has not,
     # menu_tags.c)
     lines.append(art.port_picture("blank", [
@@ -776,7 +893,7 @@ def main() -> None:
         for name in re.findall(r'(?:run|input)="([^"]*)"', path.read_text()):
             used[name] += 1
     pc_functions = set(functions[102:]) | set(inputs[41:])
-    unwired = sorted((name[8:] if name.startswith("unwired ") else name, count) for name, count in used.items()
+    unwired = sorted((name.removeprefix("unwired "), count) for name, count in used.items()
                      if name.startswith("unwired ") or (name in pc_functions and name not in WIRED))
     report = [
         "# Menu functions that are not wired yet",
