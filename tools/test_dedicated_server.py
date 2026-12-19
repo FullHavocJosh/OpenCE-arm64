@@ -1,8 +1,8 @@
-"""The dedicated server (halo --server: docs/dedicated_server.md) with the game: its refusals and exit codes, a
+"""The dedicated server (opence --server: docs/dedicated_server.md) with the game: its refusals and exit codes, a
 rotation played by a joined client (lobby, game, postgame and the next entry), the HTTP API (status, players, kick,
 ban and unban, say, the rotation), the events, standard input's commands, the owner's sign-in from loopback, a ban of
 an address, drains (sv_stop empty, sv_restart game), and its shutdown by quit, SIGTERM and SIGINT. Needs the retail
-maps in assets/maps and ninja linux's build/linux/halo; every machine runs from a folder of its own under pytest's
+maps in assets/maps and ninja linux's build/linux/opence; every machine runs from a folder of its own under pytest's
 tmp_path (its config.toml, data root, saves and home), on loopback addresses of its own, offline (system link), with
 no window, sound, update check or Discord."""
 
@@ -26,7 +26,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 RETAIL_MAPS = ROOT / "assets/maps"
-GAME = ROOT / "build/linux/halo"
+GAME = ROOT / "build/linux/opence"
 SDL = ROOT / "build/linux/libSDL3.so.0"
 SERVER_ADDRESS = "127.0.0.201"
 CLIENT_ADDRESSES = ("127.0.0.202", "127.0.0.203")
@@ -35,7 +35,7 @@ PASSWORD = "test-password-1"
 
 def _needs_game(*maps):
     if not GAME.is_file():
-        pytest.skip("needs ninja linux's build/linux/halo")
+        pytest.skip("needs ninja linux's build/linux/opence")
     for name in maps:
         if not (RETAIL_MAPS / f"{name}.map").is_file():
             pytest.skip(f"needs {name}.map in assets/maps")
@@ -55,7 +55,7 @@ class Machine:
         self.name = name
         for part in ("bin", "data", "saves", "home", "xdg"):
             (self.folder / part).mkdir(parents=True, exist_ok=True)
-        shutil.copy(GAME, self.folder / "bin" / "halo")
+        shutil.copy(GAME, self.folder / "bin" / "opence")
         if SDL.is_file():
             shutil.copy(SDL, self.folder / "bin" / SDL.name)
         if maps:
@@ -77,15 +77,15 @@ class Machine:
         return environment
 
     def start(self, arguments=(), **settings):
-        self.log = open(self.output, "w")
-        self.process = subprocess.Popen([str(self.folder / "bin" / "halo"), *arguments], cwd=self.folder,
+        self.log = open(self.output, "w")  # noqa: SIM115
+        self.process = subprocess.Popen([str(self.folder / "bin" / "opence"), *arguments], cwd=self.folder,
                                         env=self.environment(**settings), stdin=subprocess.PIPE,
                                         stdout=self.log, stderr=subprocess.STDOUT, text=True)
         return self
 
     def run(self, arguments=(), timeout=30, **settings):
         """the game run to its end: (exit status, its output)"""
-        result = subprocess.run([str(self.folder / "bin" / "halo"), *arguments], cwd=self.folder,
+        result = subprocess.run([str(self.folder / "bin" / "opence"), *arguments], cwd=self.folder,  # noqa: PLW1510
                                 env=self.environment(**settings), stdin=subprocess.DEVNULL, capture_output=True,
                                 text=True, errors="replace", timeout=timeout)
         return result.returncode, result.stdout + result.stderr
@@ -392,6 +392,36 @@ def test_rotation_moderation_and_shutdown(machines):
     assert not re.search(r"EXCEPTION|assert", server.debug()), "an exception or assert in the server's debug.txt"
 
 
+@pytest.mark.parametrize("size", [4, 8])
+def test_postgame_map_vote(machines, size):
+    """Fill a small ballot, cap an older eight-choice setting and play the winner on timeout."""
+    maps = ["bloodgulch", "prisoner", "wizard", "ratrace", "sidewinder", "damnation", "longest", "chillout"][:size]
+    _needs_game(*maps)
+    port = _free_port()
+    server = machines("server").start(["--server"], **_server_settings(
+        port, HALO_SERVER_ROTATION=", ".join(name + ":slayer" for name in maps),
+        HALO_SERVER_MAP_VOTE="true", HALO_SERVER_MAP_VOTE_CHOICES=size, HALO_SERVER_MAP_VOTE_SECONDS=5))
+    api = Api(port)
+    _until(lambda: "server: ready" in server.text(), 90, "server: ready", server)
+    api.login()
+    _client(machines("client"), CLIENT_ADDRESSES[0], "Tester")
+    _until(lambda: "game_started" in _event_names(api), 120, "first game", server)
+    assert "map_vote_started" not in _event_names(api)
+    server.send("sv_end_game")
+    _until(lambda: _event_names(api).count("game_started") >= 2, 120, "second game", server)
+    events = api.events()
+    names = [event["event"] for event in events]
+    assert names.index("postgame") < names.index("map_vote_started") < names.index("map_vote_ended")
+    choices = events[names.index("map_vote_started")]["choices"]
+    indices = {choice["index"] for choice in choices}
+    assert len(indices) == len(choices) == min(6, size)
+    assert all(maps[choice["index"]] == choice["map"] for choice in choices)
+    assert (0 in indices) == (size <= 6)
+    winner = events[names.index("map_vote_ended")]
+    assert winner["index"] in indices
+    assert winner["map"] == [event["map"] for event in events if event["event"] == "game_started"][1]
+
+
 def test_word_filter_keeps_a_name_out(machines):
     """with server.chat_filter "block", a player whose name has a word of the filter's list (streamer mode's) is
     refused at the door, and the server says why; the word is ROT13'd here, as in the filter's own tests"""
@@ -572,7 +602,7 @@ def test_web_port_survives_junk(machines):
                                    b" HTTP/1.1\r\n\r\n")
             try:
                 connection.recv(4096)
-            except (socket.timeout, ConnectionError):
+            except (TimeoutError, ConnectionError):
                 pass
     for _ in range(4):
         stalled.append(socket.create_connection(("127.0.0.1", port), timeout=5))
@@ -629,13 +659,13 @@ def test_settings_refuse_a_value_they_cannot_read(machines):
 
 
 def test_probe_prints_the_server(machines):
-    """halo --probe, on the LAN: the server's game as one line of JSON, nothing joined"""
+    """opence --probe, on the LAN: the server's game as one line of JSON, nothing joined"""
     _needs_game("prisoner")
     server = machines("probed").start(["--server"], **_server_settings(
         0, HALO_SERVER_NAME="Probe Me", HALO_SERVER_ROTATION="prisoner:ctf"))
     _until(lambda: "server: ready" in server.text(), 90, "server: ready", server)
     prober = machines("prober")
-    result = subprocess.run([str(prober.folder / "bin" / "halo"), "--probe"], cwd=prober.folder,
+    result = subprocess.run([str(prober.folder / "bin" / "opence"), "--probe"], cwd=prober.folder,  # noqa: PLW1510
                             env=prober.environment(HALO_NET_ADDRESS=CLIENT_ADDRESSES[0],
                                                    HALO_NET_BROADCAST=SERVER_ADDRESS, HALO_NET_ONLINE="false"),
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
@@ -804,7 +834,7 @@ def test_vpn_policy_and_linked_discord_accounts(machines):
         _client(linked, clients[1], "Linked")
         _until(lambda: [player for player in api.call("GET", "/api/players")[1]["players"]
                         if player["name"] == "Linked"], 90, "the linked player in", server)
-        player = [p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Linked"][0]
+        player = next(p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Linked")
         assert player["discord_verified"] is True and player["discord_name"] == "nelly", player
         assert player["discord_id"] == str(old_id), player
         assert "shows the Discord account nelly" in server.text()
@@ -869,7 +899,7 @@ def test_vpn_policy_off_and_no_list(machines):
     _client(machines("second"), CLIENT_ADDRESSES[1], "Second")
     _until(lambda: [p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Second"], 90,
            "the allowed machine in", server)
-    status, answer = api.call("PUT", "/api/settings", {"server.vpn_policy": "off"})
+    _status, answer = api.call("PUT", "/api/settings", {"server.vpn_policy": "off"})
     assert answer["applied"] == ["server.vpn_policy"], answer
     # (a refused test client gives up: another, of the same address, joins)
     first.stop()
@@ -904,7 +934,7 @@ def test_vpn_link_with_one_of_a_servers_masters(machines):
         _client(linked, CLIENT_ADDRESSES[0], "Linked")
         _until(lambda: [p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Linked"], 90,
                "the player linked with the second master in", server)
-        player = [p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Linked"][0]
+        player = next(p for p in api.call("GET", "/api/players")[1]["players"] if p["name"] == "Linked")
         assert player["discord_verified"] and player["discord_name"] == "second_only", player
         assert "joining again with " + second.url + "'s pass" in linked.text(), linked.text()[-2000:]
         server.send("quit")

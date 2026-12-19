@@ -224,7 +224,7 @@ Loading, step by step (`custom_edition_cache_load`):
 Then `custom_edition_cache_convert` changes what only needs its bytes
 changed:
 
-- **Shader types.** Custom Edition inserted *transparent chicago extended*
+- **Shader types.** Custom Edition inserted _transparent chicago extended_
   as shader type 7, so its water, glass, meter and plasma shaders are types
   8 to 11 where this build has 7 to 10 (and would draw a Custom Edition glass
   shader as meter, and so on, unnoticed). Every shader gets this build's
@@ -240,12 +240,24 @@ changed:
   tag handles of whatever map they were built with.
 - **Sounds this build cannot decode** (Custom Edition's Ogg Vorbis) are made
   unplayable, by emptying their pitch ranges, which the game skips.
+- **Effects' flags.** Halo PC's editing kit added _required for gameplay
+  (cannot optimize out)_ as an effect's second flag, so its _must be
+  deterministic_, which its tools set on an effect that makes objects,
+  lights or damage, is the third, where this build's is the second. The
+  third becomes this build's second; the second stays as this build has
+  always read it (_must be deterministic_); _deleted when attachment
+  deactivates_, the first of both, is kept, and later flags are cleared. Read as they stood, such
+  effects were made only where the machine's own players could see them
+  (`effect_update`), and a dedicated server, which has none, deleted them
+  before they made anything: Bigass's tripmines, which an effect makes as
+  a weapon, never came to be on the server, and its clients deleted their
+  own as the netcode does an object the host has not told them of.
 - **Animation overlays naming animations that do not exist** are made to
   name none, which the game skips. Maps built with the editing kit can have
   them; Custom Edition reads past the graph's animations there, and this
   build's debug builds stop on it.
 - **HUD elements drawn from double-resolution bitmaps.** Halo PC added a
-  third scaling flag to HUD placements, *use high resolution scale*
+  third scaling flag to HUD placements, _use high resolution scale_
   (OpenSauce `hud_definitions.hpp`), and draws a flagged element at half the
   size of its bitmap. Custom Edition's HUD bitmaps are made for that: in
   `bloodgulch.map` every flagged element draws a bitmap exactly twice the
@@ -259,13 +271,29 @@ changed:
   numbers (Chimera's `hud_bitmap_scale.cpp`): crosshair and overlay items
   keep their scale. A number's scale is not its
   digits', so a flagged number keeps the flag and `hud_draw_numbers` draws
-  its digits at half their size, spaced as the digits tag says. A bitmap may ask the
-  same of every element that draws it, with Halo PC's bitmap flags *half hud
-  scale* and *force hud use highres scale* (Invader's `bitmap.json`): an
-  element drawing such a bitmap (a static or meter, its bitmap after its
-  placement; a crosshair's or overlay's items, their crosshair's or
-  overlay's) gets half its scale too. None of the 18 Custom Edition maps on
-  hand, nor `bitmaps.map`, sets either.
+  its digits at half their size, spaced as the digits tag says. A bitmap
+  with the HUD scale flags Chimera reads (Invader's `bitmap.json`) is drawn
+  at the flags' scale instead, whatever the element's flag: _half hud scale_
+  at half its size, _quarter hud scale_ at a quarter; _disable highres
+  scale_ keeps the element's flag from halving an unflagged one. The
+  [halopc-restored](https://github.com/Aerocatia/halopc-restored) resource
+  maps' HUD bitmaps have four times the stock ones' pixels and set both
+  scale flags, the half for MCC's doubled HUD canvas and the quarter for
+  Halo PC: drawn at a quarter, they are the stock HUD's size, the ammo icons
+  and meters of flagged elements too (checked against the Xbox maps' HUD on
+  Coldsnap 20th Anniversary XL, which uses them). An element drawing such a
+  bitmap (a static or meter, its bitmap after its placement; a crosshair's
+  or overlay's items, their crosshair's or overlay's) gets the bitmap's
+  scale; the digits, the message icons, the triangle over a teammate, the
+  waypoints' arrows and the damage indicators, which have no placement of
+  their own, get it as they are drawn (`custom_edition_hud_scale.c`).
+  With replacement digits, the map's flags still control number placement
+  and waypoint spacing. A higher-resolution replacement scales the glyph
+  pixels to fit that layout. See the [before-and-after comparison on Bigass
+  v1.6](images/ce-hud-digit-replacement.jpg) with the same map and a 2x digit
+  texture replacement. None of
+  the 18 Custom Edition maps on hand, nor the stock `bitmaps.map`, sets these
+  flags.
 - **Maps made around Halo PC's own behaviour.** Chimera fixes Halo PC to draw
   as the Xbox does, and keeps a list of the maps made around Halo PC's way
   instead, by map name (in lower case) and tag data checksum, with the
@@ -282,6 +310,9 @@ changed:
   Not yet: Halo PC's fixed-function meters (`gearbox_meters`), its
   transparent chicago multiply, bump attenuation and environment shader
   types, the old widescreen HUD and embedded Lua.
+- **Ammo counters.** The loader checks the spacing of paired magazine and
+  reserve numbers when their HUD uses high-resolution digits. See the
+  [HUD guide](reading/hud_corrections.md#custom-edition-ammo-counters) for the layout rule.
 - **The score hint.** String 100 of `ui\multiplayer_game_text` is Halo PC's
   `Hold "%s" for score`, which Halo PC fills in with its score key; this
   build copies it as it is (`game_engine.c`, the press-back-for-score
@@ -311,14 +342,32 @@ changed:
 - **Bitmaps.** Every bitmap must pass the game's own `bitmap_verify` and be
   of a kind the texture cache and the swizzling code handle (a format with a
   hardware texture, a compressed flag that agrees with the format,
-  power-of-two sizes unless linear, square cube maps, all its pixels
-  present). Halo PC draws a 2D bitmap of any size, so an uncompressed one
+  power-of-two sizes unless linear or a supported 2D DXT bitmap, square cube
+  maps, all its pixels present). Halo PC draws a 2D bitmap of any size, so an uncompressed one
   whose sides are not powers of two is made linear as the map loads, and
   drawn from its first level (birdcage-plus's 3840 by 64 needler plasma).
   Its pixels are laid out for Halo PC, levels as the tag stores them,
   unswizzled; as they arrive, the game's own
   `rasterizer_xbox_bitmap_rebuild_hardware_format` lays them out as an Xbox
-  cache would (swizzled, cube maps face by face, padded).
+  cache would (swizzled, cube maps face by face, padded). Non-power-of-two
+  DXT1, DXT3 and DXT5 textures retain their packed mip levels; the CE-owned
+  header adapter stores their actual dimensions. Unsupported volumes,
+  swizzled non-power-of-two data and sizes beyond the header are refused.
+  Linear CE pixels are registered with the renderer for normalized sampling;
+  engine-created textures such as the Xbox loading picture keep texel
+  coordinates. Address reuse and unloading clear that registration.
+- **Map-authored menus.** CE event numbers and pause-menu buttons survive
+  conversion. The runtime adapters in `custom_edition_menu_events.inl` and
+  `custom_edition_menu_settings.inl` run only for CE map widgets, excluding
+  generated menus and MCC. An authored Change Settings action keeps its
+  own pause layout instead of adding a duplicate generated Settings button.
+  Settings pages stage replacement rows before deleting old ones. New Game
+  records a draft map path, then snapshots the confirmed variant before
+  ending the match. Only that server can apply it; cancellation, Restart
+  and server disposal clear the relevant pending state. These changes use
+  the existing host map/variant messages and do not change the protocol.
+  `tools/test_custom_edition_ui_regressions.py` exercises these boundaries
+  without retail assets; runtime UI checks are still needed for each layout.
 - **Chicago extra layers.** January's transparent chicago shader draws its
   extra layers in a loop that never advances
   (`rasterizer_xbox_transparent_geometry.c`, marked as a preserved bug). No
@@ -327,11 +376,11 @@ changed:
 - **Channel orders.** Halo PC keeps two kinds of texture in other channels
   than this build reads them from (`enum custom_edition_channel_order`,
   [Evidence](#observed-not-stated-by-the-sources-established-on-the-sample-maps)):
-  a model shader's *multipurpose map*, whose auxiliary (detail) mask,
+  a model shader's _multipurpose map_, whose auxiliary (detail) mask,
   self-illumination, specular and color change masks Halo PC keeps in red,
   green, blue and alpha, where this build's model shaders read specular from
   red, self-illumination from green, color change from blue and the
-  auxiliary mask from alpha; and a *HUD meter*, whose shape Halo PC keeps in
+  auxiliary mask from alpha; and a _HUD meter_, whose shape Halo PC keeps in
   color and fill order in alpha, where this build's meter shader
   (`rasterizer_xbox_dynavobgeom.c`) compares the color with the meter's value
   and discards what has no alpha. Reordering the pixels would mean
@@ -364,7 +413,13 @@ changed:
   so every call and every engine global is found again by name with the
   game's own `hs_find_function_by_name` and `hs_find_global_by_name`
   (`custom_edition_scripts.c`); one this build does not have does nothing
-  and is logged by name (Limits, below). The value types are numbered
+  and is logged by name (Limits, below). Halo PC calls this build's
+  `player_effect_set_max_rumble` `player_effect_set_max_vibrate`, with the
+  same arguments, and a call of it is given this build's function and, in
+  the string data, its name, by which the game finds a map's calls as it
+  loads them (`hs_compile.c`). The compiler keeps each text once, so when a
+  string constant or another name has the same text, the name is not
+  changed and the call does nothing, as before. The value types are numbered
   alike in both builds.
 - **Multiplayer vehicle placement.** This build places a multiplayer game's
   vehicles by type: only the first three of the globals' multiplayer
@@ -508,51 +563,52 @@ checked against the sample maps.
 
 ### Documented facts (source, checked against the sample maps)
 
-| Fact | Source |
-| --- | --- |
-| Cache header layout, version 609, `head`/`foot` signatures | OpenSauce `blamlib/Halo1/cache/cache_files_structures.hpp` (`s_cache_header`) |
-| Tag index (0x28 bytes, instances at 0x28, model data as file offsets) and tag instance (0x20 bytes, resource-map flag at 0x18) | same file (`s_cache_tag_header`, `s_cache_tag_instance`) |
-| OpenSauce's header at 0x70 begins with the `yelo` signature, where Custom Edition's header has padding, and has its flags (memory upgrades, mod data files, protected, game state upgrades, compression parameters) at 0x76 | OpenSauce `YeloLib/Halo1/cache/cache_files_structures_yelo.hpp` (`s_cache_header_yelo`) |
-| Tag cache at `0x40440000`, 23 MB; file size limits | OpenSauce `cache_constants.hpp`, `saved_game_constants.hpp` |
-| Resource map header and entries | OpenSauce `data_file_structures.hpp` |
-| Groups held by resource maps: bitmaps, sounds, fonts, unicode string lists, HUD message text | OpenSauce `blamlib/Halo1/cache/cache_files.cpp` (`cache_file_data_load`) |
-| Structure BSP reference (0x20), header (0x18), structure, lightmap and material layouts | OpenSauce `scenario_definitions.hpp`, `structure_bsp_definitions.hpp`; this build's `structure_bsp_definitions.h` agrees |
-| Bitmap, sequence, sprite, bitmap data layouts; pixels in `bitmaps.map` flag | OpenSauce `bitmaps/bitmap_group.hpp` |
-| Sound definition, pitch range, permutation layouts; samples-in-`sounds.map` flag | OpenSauce `sound/sound_definitions.hpp` |
-| Gbxmodel layout: the part (0x84 bytes) is this build's 0x68-byte part followed by a local node count and a 22-entry node table | OpenSauce `models/model_definitions.hpp` (`gbxmodel_geometry_part`) |
-| Where a part's strip and vertices lie in the model data (triangle count, strip offset, vertex count and offset in the buffer fields; 68-byte vertices) | Reclaimer `Blam/Halo1/GbxmodelTag.cs` (`ReadPCMeshes`) |
-| Shader types: *transparent chicago extended* inserted at 7, before water, glass, meter and plasma; its two map sets | OpenSauce `shaders/shader_definitions.hpp` |
-| Script syntax nodes: 19001 in the stock engine | OpenSauce `hs_constants.hpp` |
-| HUD message text layout | OpenSauce `interface/hud_messaging_definitions.hpp` |
-| Font (156 bytes) and unicode string list layouts | BlamLib `Blam/Halo1/Tags/Definitions/Misc.cs`, `Resources.cs` |
-| Bitmap tags in `bitmaps.map` by index, pixels by absolute offset | Reclaimer `Blam/Halo1/CacheFile.cs`, `BitmapTag.cs`, `BitmapsAddressTranslator.cs` |
-| The header checksum: CRC-32 of the structure BSPs (packed from 0x800), the model data and the tag data, not inverted | OpenSauce `cache_files_yelo.cpp` (`CalculateChecksumFromMemoryMap`), `memory_interface_base.cpp` (`CRC`); reproduces the stored checksum of 23 of the 24 sample caches |
+| Fact                                                                                                                                                                                                                        | Source                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cache header layout, version 609, `head`/`foot` signatures                                                                                                                                                                  | OpenSauce `blamlib/Halo1/cache/cache_files_structures.hpp` (`s_cache_header`)                                                                                                                                                                                                                                               |
+| Tag index (0x28 bytes, instances at 0x28, model data as file offsets) and tag instance (0x20 bytes, resource-map flag at 0x18)                                                                                              | same file (`s_cache_tag_header`, `s_cache_tag_instance`)                                                                                                                                                                                                                                                                    |
+| OpenSauce's header at 0x70 begins with the `yelo` signature, where Custom Edition's header has padding, and has its flags (memory upgrades, mod data files, protected, game state upgrades, compression parameters) at 0x76 | OpenSauce `YeloLib/Halo1/cache/cache_files_structures_yelo.hpp` (`s_cache_header_yelo`)                                                                                                                                                                                                                                     |
+| Tag cache at `0x40440000`, 23 MB; file size limits                                                                                                                                                                          | OpenSauce `cache_constants.hpp`, `saved_game_constants.hpp`                                                                                                                                                                                                                                                                 |
+| An effect's flags: deleted when attachment deactivates (first), required for gameplay (second), must be deterministic (third, set by the tools)                                                                             | Invader `effect.json`; every Custom Edition frag grenade and rocket explosion effect has `0x4`, where the Xbox maps' same effects have `0x2` (`bloodgulch.map`: 8 effects of `0x2`, the rest `0x0`); in the Custom Edition maps of one server, 18752 effects have `0x0`, 931 `0x4`, 32 `0x6`, 10 `0x5`, 7 `0x1` and 1 `0x2` |
+| Resource map header and entries                                                                                                                                                                                             | OpenSauce `data_file_structures.hpp`                                                                                                                                                                                                                                                                                        |
+| Groups held by resource maps: bitmaps, sounds, fonts, unicode string lists, HUD message text                                                                                                                                | OpenSauce `blamlib/Halo1/cache/cache_files.cpp` (`cache_file_data_load`)                                                                                                                                                                                                                                                    |
+| Structure BSP reference (0x20), header (0x18), structure, lightmap and material layouts                                                                                                                                     | OpenSauce `scenario_definitions.hpp`, `structure_bsp_definitions.hpp`; this build's `structure_bsp_definitions.h` agrees                                                                                                                                                                                                    |
+| Bitmap, sequence, sprite, bitmap data layouts; pixels in `bitmaps.map` flag                                                                                                                                                 | OpenSauce `bitmaps/bitmap_group.hpp`                                                                                                                                                                                                                                                                                        |
+| Sound definition, pitch range, permutation layouts; samples-in-`sounds.map` flag                                                                                                                                            | OpenSauce `sound/sound_definitions.hpp`                                                                                                                                                                                                                                                                                     |
+| Gbxmodel layout: the part (0x84 bytes) is this build's 0x68-byte part followed by a local node count and a 22-entry node table                                                                                              | OpenSauce `models/model_definitions.hpp` (`gbxmodel_geometry_part`)                                                                                                                                                                                                                                                         |
+| Where a part's strip and vertices lie in the model data (triangle count, strip offset, vertex count and offset in the buffer fields; 68-byte vertices)                                                                      | Reclaimer `Blam/Halo1/GbxmodelTag.cs` (`ReadPCMeshes`)                                                                                                                                                                                                                                                                      |
+| Shader types: _transparent chicago extended_ inserted at 7, before water, glass, meter and plasma; its two map sets                                                                                                         | OpenSauce `shaders/shader_definitions.hpp`                                                                                                                                                                                                                                                                                  |
+| Script syntax nodes: 19001 in the stock engine                                                                                                                                                                              | OpenSauce `hs_constants.hpp`                                                                                                                                                                                                                                                                                                |
+| HUD message text layout                                                                                                                                                                                                     | OpenSauce `interface/hud_messaging_definitions.hpp`                                                                                                                                                                                                                                                                         |
+| Font (156 bytes) and unicode string list layouts                                                                                                                                                                            | BlamLib `Blam/Halo1/Tags/Definitions/Misc.cs`, `Resources.cs`                                                                                                                                                                                                                                                               |
+| Bitmap tags in `bitmaps.map` by index, pixels by absolute offset                                                                                                                                                            | Reclaimer `Blam/Halo1/CacheFile.cs`, `BitmapTag.cs`, `BitmapsAddressTranslator.cs`                                                                                                                                                                                                                                          |
+| The header checksum: CRC-32 of the structure BSPs (packed from 0x800), the model data and the tag data, not inverted                                                                                                        | OpenSauce `cache_files_yelo.cpp` (`CalculateChecksumFromMemoryMap`), `memory_interface_base.cpp` (`CRC`); reproduces the stored checksum of 23 of the 24 sample caches                                                                                                                                                      |
 
 ### Observed (not stated by the sources; established on the sample maps)
 
-| Fact | Evidence |
-| --- | --- |
-| Structure BSPs load at the top of the tag cache (`address + size` = `0x41B40000`) | all 24 caches (those with OpenSauce's memory upgrades at the top of its larger tag cache) |
-| Bitmaps, fonts, unicode string lists and HUD text held by resource maps: the tag's address field is the entry index, the entry's name is the tag's path, the entry is the whole tag with addresses counting from its start | 9,550 bitmaps, 68 fonts, 2,248 string lists, 23 HUD texts across the sample |
-| Sounds held by `sounds.map`: the map keeps the 0xA4-byte header, whose pitch range block has a count and no address; the entry named by the tag path holds the header again, then the pitch ranges and permutations, whose addresses count from the first pitch range | 7,397 sounds, 21,870 sample ranges |
-| The map's copy of a resource-held sound's header has its compression and longest permutation length zero, and its encoding and sample rate zero too; the entry's copy has them as the Xbox has them | in `bloodgulch.map` and `beavercreek_halo3.yelo`, the two copies of all 527 resource-held sounds differ only in those four fields, in pointers, and in the map's own promotion sound reference; for the 315 sounds the Xbox `bloodgulch.map` shares, the entry's sample rate, encoding and the runtime fields after the longest permutation length equal the Xbox's; its compression does except for the 38 that Custom Edition has as Ogg Vorbis, and its longest permutation length for 273 (the others differ by a few milliseconds or more, among them the Ogg Vorbis ones); its pitch ranges' runtime fields all do |
-| Sound permutations and resource-held bitmaps name tags of another map (the one the resource map was built with) | 632 of 676 bitmaps of `bloodgulch.map`; every resource-held permutation differs from the Xbox's own sound handle |
-| Model parts: the strip and vertex data are in the model data, never in the part's blocks; the triangle buffer is a precompiled strip and the vertices uncompressed; the part flag 2 is set on exactly the parts that have a node table | all 24 maps (10,934 parts) |
-| Converting a part's vertices with the game's compressor reproduces the Xbox's | for the 335 parts of the 60 models the Custom Edition and the Xbox `bloodgulch.map` share: identical strips; positions equal to within float rounding; texture coordinates and node weights exactly what the compressor makes of the Custom Edition values (clamped to ±1, as the Xbox also has them: `plant_broadleaf_short` has coordinates up to 3.0 in both); node indices the Custom Edition ones times 3, except that the Xbox writes an unweighted second node as -1 where the compressor writes the node Custom Edition names; normals within 0.002 |
-| Every node index of a vertex names a node of its part's table (in models whose parts have local nodes) or of its model, every table entry a node of the model, and every vector is within ±1.0001 | all 24 maps |
-| Structure BSP materials: environment vertices uncompressed (type 0), with lightmap vertices (as many as the environment ones) exactly in lightmaps that have a bitmap, and no compressed vertices | all 24 maps (the lightmap vertex type field is 0 or 2 regardless) |
-| Custom Edition shader type values are 7 to 11 for `scex`, `swat`, `sgla`, `smet`, `spla`; the Xbox's are 8, 9, 10 for `sgla`, `smet`, `spla` | every shader of the 24 maps, and of the Xbox `bloodgulch.map` |
-| Chicago shaders with extra layers: none in the stock maps or the Xbox `bloodgulch.map`; 2 in `beavercreek_halo3.yelo`, 2 in `celer_exile_odst_v2.yelo`, 4 in `extinctionrevanepic2.map`, 1 in `fy_killzone.yelo` | every `schi` and `scex` of the sample |
-| Compressed color plates are left out of caches: size kept, address 0 | every bitmap in `bitmaps.map` |
-| Font style references in `loc.map` are all `NONE` | all 3 fonts |
-| Sound compression value 3 is Ogg Vorbis, value 1 is Xbox ADPCM | in `sounds.map`, all 106 value-3 permutations start with `OggS`; all 1,365 value-1 permutations are whole 36-byte blocks |
-| `bitmaps.map` bitmaps are not swizzled, and cube maps hold each level's six faces together | all 1,467; 38 of 40 cube maps match that order when checked against their next level (one is uniform, one does not match) |
-| Multipurpose maps: Custom Edition's red, green, blue and alpha hold what the Xbox's alpha, green, red and blue do | the multipurpose maps the Custom Edition and the Xbox `bloodgulch.map` share, decoded and compared channel by channel (the cyborg's, the warthog's, the boulders') |
-| HUD meters: Custom Edition's alpha holds the Xbox's color (the fill order), and its color the Xbox's alpha (the shape) | `hud_ammo_meters`: Custom Edition's 512×512 A8R8G8B8 averaged down to the Xbox's 256×256 A8Y8 differs from the Xbox's luminance by 6.6 on average in alpha and 23 in color, and from its alpha by 12.3 in color and 23.4 in alpha; `hud_unit_meters` has its sprites rearranged, and shows the same swap when viewed. January's meter shader reads the fill order from color and discards texels without alpha |
-| HUD elements flagged *use high resolution scale* draw bitmaps twice the Xbox's size; others the same size | every unit and weapon HUD placement of `bloodgulch.map` whose tag the Xbox map also has (the motion sensor's foreground, unflagged, uses a 128×128 bitmap in both) |
-| Vehicle placements: the byte at 0x58 is the multiplayer team and the word at 0x5A the multiplayer spawn flags, default bits 0 to 3 (slayer, capture the flag, king of the hill, oddball) and allowed bits 8 to 11 | `hugeass.map`'s 78 vehicle placements: the byte is 1 on exactly the blue team's; the word is 0x0303 on warthogs, tachikomas and pelicans, 0x0F0F on ghosts, 0x0404 on 16 unnamed jets, 0x0808 on the night jet and 0 on vehicles its scripts create; OpenSauce leaves these bytes unnamed |
-| Script function and engine global tables: Halo PC's have entries this build's lacks, so a compiled index names another entry from some point on; value types are numbered alike | the compiled scripts of the sample, each call's function index against the name its first child keeps, and each engine global's index against its name: `timberland.map` 23 calls shifted (`player_effect_start` by 29), `ui.map` 11 (`camera_set` by 1), `hugeass.map` 3 calls and 1 global (`rider_ejection`, 158 against 147), `extinctionrevanepic2.map` 9 calls, and 4 of a function this build lacks; no other stock map has scripts; each call's value type is the type of its function here (1,485 of 1,485 in `hugeass.map`), or one the call site casts to |
-| Bitmaps the Xbox keeps in monochrome formats and Custom Edition as 32-bit color at the same size keep their channels (A8Y8 as A8R8G8B8 with red the luminance and alpha the alpha) | 24 of the 26 such bitmaps of `bloodgulch.map` decode to exactly the Xbox's values; the other 2 have other content |
+| Fact                                                                                                                                                                                                                                                                  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Structure BSPs load at the top of the tag cache (`address + size` = `0x41B40000`)                                                                                                                                                                                     | all 24 caches (those with OpenSauce's memory upgrades at the top of its larger tag cache)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Bitmaps, fonts, unicode string lists and HUD text held by resource maps: the tag's address field is the entry index, the entry's name is the tag's path, the entry is the whole tag with addresses counting from its start                                            | 9,550 bitmaps, 68 fonts, 2,248 string lists, 23 HUD texts across the sample                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Sounds held by `sounds.map`: the map keeps the 0xA4-byte header, whose pitch range block has a count and no address; the entry named by the tag path holds the header again, then the pitch ranges and permutations, whose addresses count from the first pitch range | 7,397 sounds, 21,870 sample ranges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| The map's copy of a resource-held sound's header has its compression and longest permutation length zero, and its encoding and sample rate zero too; the entry's copy has them as the Xbox has them                                                                   | in `bloodgulch.map` and `beavercreek_halo3.yelo`, the two copies of all 527 resource-held sounds differ only in those four fields, in pointers, and in the map's own promotion sound reference; for the 315 sounds the Xbox `bloodgulch.map` shares, the entry's sample rate, encoding and the runtime fields after the longest permutation length equal the Xbox's; its compression does except for the 38 that Custom Edition has as Ogg Vorbis, and its longest permutation length for 273 (the others differ by a few milliseconds or more, among them the Ogg Vorbis ones); its pitch ranges' runtime fields all do |
+| Sound permutations and resource-held bitmaps name tags of another map (the one the resource map was built with)                                                                                                                                                       | 632 of 676 bitmaps of `bloodgulch.map`; every resource-held permutation differs from the Xbox's own sound handle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Model parts: the strip and vertex data are in the model data, never in the part's blocks; the triangle buffer is a precompiled strip and the vertices uncompressed; the part flag 2 is set on exactly the parts that have a node table                                | all 24 maps (10,934 parts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Converting a part's vertices with the game's compressor reproduces the Xbox's                                                                                                                                                                                         | for the 335 parts of the 60 models the Custom Edition and the Xbox `bloodgulch.map` share: identical strips; positions equal to within float rounding; texture coordinates and node weights exactly what the compressor makes of the Custom Edition values (clamped to ±1, as the Xbox also has them: `plant_broadleaf_short` has coordinates up to 3.0 in both); node indices the Custom Edition ones times 3, except that the Xbox writes an unweighted second node as -1 where the compressor writes the node Custom Edition names; normals within 0.002                                                              |
+| Every node index of a vertex names a node of its part's table (in models whose parts have local nodes) or of its model, every table entry a node of the model, and every vector is within ±1.0001                                                                     | all 24 maps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Structure BSP materials: environment vertices uncompressed (type 0), with lightmap vertices (as many as the environment ones) exactly in lightmaps that have a bitmap, and no compressed vertices                                                                     | all 24 maps (the lightmap vertex type field is 0 or 2 regardless)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Custom Edition shader type values are 7 to 11 for `scex`, `swat`, `sgla`, `smet`, `spla`; the Xbox's are 8, 9, 10 for `sgla`, `smet`, `spla`                                                                                                                          | every shader of the 24 maps, and of the Xbox `bloodgulch.map`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Chicago shaders with extra layers: none in the stock maps or the Xbox `bloodgulch.map`; 2 in `beavercreek_halo3.yelo`, 2 in `celer_exile_odst_v2.yelo`, 4 in `extinctionrevanepic2.map`, 1 in `fy_killzone.yelo`                                                      | every `schi` and `scex` of the sample                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Compressed color plates are left out of caches: size kept, address 0                                                                                                                                                                                                  | every bitmap in `bitmaps.map`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Font style references in `loc.map` are all `NONE`                                                                                                                                                                                                                     | all 3 fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Sound compression value 3 is Ogg Vorbis, value 1 is Xbox ADPCM                                                                                                                                                                                                        | in `sounds.map`, all 106 value-3 permutations start with `OggS`; all 1,365 value-1 permutations are whole 36-byte blocks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `bitmaps.map` bitmaps are not swizzled, and cube maps hold each level's six faces together                                                                                                                                                                            | all 1,467; 38 of 40 cube maps match that order when checked against their next level (one is uniform, one does not match)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Multipurpose maps: Custom Edition's red, green, blue and alpha hold what the Xbox's alpha, green, red and blue do                                                                                                                                                     | the multipurpose maps the Custom Edition and the Xbox `bloodgulch.map` share, decoded and compared channel by channel (the cyborg's, the warthog's, the boulders')                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| HUD meters: Custom Edition's alpha holds the Xbox's color (the fill order), and its color the Xbox's alpha (the shape)                                                                                                                                                | `hud_ammo_meters`: Custom Edition's 512×512 A8R8G8B8 averaged down to the Xbox's 256×256 A8Y8 differs from the Xbox's luminance by 6.6 on average in alpha and 23 in color, and from its alpha by 12.3 in color and 23.4 in alpha; `hud_unit_meters` has its sprites rearranged, and shows the same swap when viewed. January's meter shader reads the fill order from color and discards texels without alpha                                                                                                                                                                                                           |
+| HUD elements flagged _use high resolution scale_ draw bitmaps twice the Xbox's size; others the same size                                                                                                                                                             | every unit and weapon HUD placement of `bloodgulch.map` whose tag the Xbox map also has (the motion sensor's foreground, unflagged, uses a 128×128 bitmap in both)                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Vehicle placements: the byte at 0x58 is the multiplayer team and the word at 0x5A the multiplayer spawn flags, default bits 0 to 3 (slayer, capture the flag, king of the hill, oddball) and allowed bits 8 to 11                                                     | `hugeass.map`'s 78 vehicle placements: the byte is 1 on exactly the blue team's; the word is 0x0303 on warthogs, tachikomas and pelicans, 0x0F0F on ghosts, 0x0404 on 16 unnamed jets, 0x0808 on the night jet and 0 on vehicles its scripts create; OpenSauce leaves these bytes unnamed                                                                                                                                                                                                                                                                                                                                |
+| Script function and engine global tables: Halo PC's have entries this build's lacks, so a compiled index names another entry from some point on; value types are numbered alike                                                                                       | the compiled scripts of the sample, each call's function index against the name its first child keeps, and each engine global's index against its name: `timberland.map` 23 calls shifted (`player_effect_start` by 29), `ui.map` 11 (`camera_set` by 1), `hugeass.map` 3 calls and 1 global (`rider_ejection`, 158 against 147), `extinctionrevanepic2.map` 9 calls, and 4 of a function this build lacks; no other stock map has scripts; each call's value type is the type of its function here (1,485 of 1,485 in `hugeass.map`), or one the call site casts to                                                     |
+| Bitmaps the Xbox keeps in monochrome formats and Custom Edition as 32-bit color at the same size keep their channels (A8Y8 as A8R8G8B8 with red the luminance and alpha the alpha)                                                                                    | 24 of the 26 such bitmaps of `bloodgulch.map` decode to exactly the Xbox's values; the other 2 have other content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Assumptions (not verified)
 
@@ -610,9 +666,9 @@ checked against the sample maps.
 
 `tools/custom_edition_tag_footprints.py` compares the tags a Custom Edition
 cache and the Xbox cache of the same level both keep (same group, same name),
-without any tag definitions. A tag's *footprint* is the distance from its
+without any tag definitions. A tag's _footprint_ is the distance from its
 address to the next tag's (its structure and the block data after it); its
-*structure size* is estimated as the distance to the lowest address in the
+_structure size_ is estimated as the distance to the lowest address in the
 footprint that the footprint points at (its first child block). Equal
 footprints, level after level, suggest a group's layout is unchanged; they do
 not prove it.
@@ -628,9 +684,9 @@ python tools/custom_edition_tag_footprints.py --blocks assets/custom_edition "<X
 
 - **48 groups have the same footprint for every shared tag in every level**:
   `Soul actv ant! bipd colo cont deca eqip flag fog font foot grhi hmt hud#
-  hudg itmc jpt! lens lifi ligh lsnd mach metr mgs2 mply part pctl phys pphy
-  scen schi senv sgla sky smet snde soso spla ssce str# swat trak udlg unhi
-  vcky vehi wind`. The shader groups among them have the same layout, but
+hudg itmc jpt! lens lifi ligh lsnd mach metr mgs2 mply part pctl phys pphy
+scen schi senv sgla sky smet snde soso spla ssce str# swat trak udlg unhi
+vcky vehi wind`. The shader groups among them have the same layout, but
   not the same type values (above).
 - **Groups whose footprints differ, but whose structures match**: UI widgets
   (`DeLa`, 464 of 657 footprints equal, 423 of 423 structures), animations

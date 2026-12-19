@@ -5,7 +5,7 @@
 
 - opence-icon.png, the helmet on its background (512x512): the Windows
   executable's icon (port/windows/opence-icon.ico, which port/windows/halo.rc
-  puts in halo.exe) and the desktop builds' window icon (opence-icon-256.png,
+  puts in OpenCE.exe and halo.exe) and the desktop builds' window icon (opence-icon-256.png,
   which tools/embed_assets.py embeds and sdl_platform.c gives the window);
 - opence-icon-render.png, the helmet alone on transparency (1024x1024, the same
   framing): the Android app's launcher icon;
@@ -66,7 +66,7 @@ def background_gradient(icon: Image.Image, render: Image.Image) -> tuple:
     margin = (LAYER_DP - VISIBLE_DP) / 2 / VISIBLE_DP * icon.height
 
     def at(y: float) -> tuple:
-        return tuple(int(round(min(255.0, max(0.0, fit[0][c] * y + fit[1][c])))) for c in range(3))
+        return tuple(round(min(255.0, max(0.0, fit[0][c] * y + fit[1][c]))) for c in range(3))
 
     return at(-margin), at(icon.height + margin)
 

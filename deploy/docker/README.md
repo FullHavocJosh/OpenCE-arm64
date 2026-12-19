@@ -3,7 +3,7 @@
 `ghcr.io/opencommunityedition/opence-server` is the dedicated server
 (`docs/dedicated_server.md`) as a container image: a release's
 `halo-linux-release.zip` on Debian 12 with the 32-bit C runtime, run as
-`halo --server` by the user 10001. CI builds it from each release
+`opence --server` by the user 10001. CI builds it from each release
 (`.github/workflows/server-image.yml`) and signs it with cosign; the tags are
 `latest`, the release's (`build-206`) and `sha-<commit>`.
 
@@ -51,11 +51,11 @@ within the 15 seconds Compose waits (`docker stop -t 15` otherwise).
 
 ## Folders
 
-| Path | What |
-| --- | --- |
-| `/opt/opence` | The release: `halo`, `libSDL3.so.0`, `brokers.txt`, `masters.txt`, `healthz.sh`, the licences (read-only) |
-| `/data` | The game data: `maps/`, and if you have them `custom_maps/`, `gametypes/` and `init.txt` (yours, read-only) |
-| `/state` | The only folder written: `config.toml` (`HALO_CONFIG_FILE`), `publisher.key` beside it, the save root `saves/` with the map cache (about 115 MB), `logs/` (`debug.txt`, `bans.txt`, `cheaters.txt`) |
+| Path          | What                                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/opt/opence` | The release: `opence`, `libSDL3.so.0`, `brokers.txt`, `masters.txt`, `healthz.sh`, the licences (read-only)                                                                                         |
+| `/data`       | The game data: `maps/`, and if you have them `custom_maps/`, `gametypes/` and `init.txt` (yours, read-only)                                                                                         |
+| `/state`      | The only folder written: `config.toml` (`HALO_CONFIG_FILE`), `publisher.key` beside it, the save root `saves/` with the map cache (about 115 MB), `logs/` (`debug.txt`, `bans.txt`, `cheaters.txt`) |
 
 The image sets `HALO_CONFIG_FILE=/state/config.toml` rather than linking
 `config.toml` beside the executable into the volume: the settings file is
@@ -69,16 +69,16 @@ Every setting is an environment variable (port/linux/README.md, "Dedicated
 server", and docs/dedicated_server.md). A variable that is set wins over
 `config.toml`, and the web page's settings cannot change it. The image sets:
 
-| Variable | Value |
-| --- | --- |
-| `HALO_SERVER` | `1` |
-| `HALO_CONFIG_FILE` | `/state/config.toml` |
-| `HALO_DATA_ROOT` | `/data` |
-| `HALO_SAVE_ROOT` | `/state/saves` |
-| `HALO_LOG_ROOT` | `/state/logs` |
-| `HALO_NET_TUNNEL_PORT` | `2302` |
+| Variable               | Value                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `HALO_SERVER`          | `1`                                                                             |
+| `HALO_CONFIG_FILE`     | `/state/config.toml`                                                            |
+| `HALO_DATA_ROOT`       | `/data`                                                                         |
+| `HALO_SAVE_ROOT`       | `/state/saves`                                                                  |
+| `HALO_LOG_ROOT`        | `/state/logs`                                                                   |
+| `HALO_NET_TUNNEL_PORT` | `2302`                                                                          |
 | `HALO_SERVER_WEB_BIND` | `0.0.0.0` (within the container; publish the port on `127.0.0.1` or behind TLS) |
-| `HALO_SERVER_WEB_PORT` | `8080` |
+| `HALO_SERVER_WEB_PORT` | `8080`                                                                          |
 
 The ones most often given: `HALO_SERVER_NAME`, `HALO_SERVER_ROTATION`,
 `HALO_SERVER_MAX_PLAYERS`, `HALO_SERVER_PASSWORD`, `HALO_SERVER_PUBLIC`,

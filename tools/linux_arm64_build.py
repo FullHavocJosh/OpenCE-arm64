@@ -4,7 +4,7 @@ The native Linux arm64 port is an AArch64 host with an ILP32 guest, built from
 the Android port: the guest is the same ILP32 AArch64 image (tools/guest_build.py),
 but built and linked with the machine's own clang, ld.lld and llvm-ar, and with
 Khronos's OpenGL ES headers: no Android code, and no NDK. This graph builds
-build/linux-arm64/halo_guest.elf; ``ninja linux_arm64_guest``.
+build/linux-arm64/opence_guest.elf; ``ninja linux_arm64_guest``.
 """
 
 import json

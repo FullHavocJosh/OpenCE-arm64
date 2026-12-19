@@ -22,7 +22,8 @@ GAMETYPES = sorted((ROOT / "deploy/gametypes").glob("*.toml"))
 # gametypes starts from; checked against server_gametypes.c's list below)
 OPENCE_ENGINES = {
     "swat": "slayer", "infection": "slayer", "gun_game": "slayer", "hardcore": "slayer",
-    "hardcore_ctf": "ctf", "hardcore_oddball": "oddball", "hardcore_king": "king",
+    "hardcore_ctf": "ctf", "hardcore_oddball": "oddball", "hardcore_king": "king", "headhunter": "king",
+    "team_headhunter": "king",
 }
 
 
@@ -34,12 +35,12 @@ def rule_table():
     """server_rotation.c's server_rule_definitions: key -> its rule."""
     source = (ROOT / "port/linux/src/server_rotation.c").read_text()
     words = {}
-    for name, body in re.findall(r"static const char \*const (\w+)\[\]\s*=\s*\{(.*?)\};", source, re.S):
-        words[name] = c_strings(re.sub(r"/\*.*?\*/", "", body, flags=re.S))
+    for name, body in re.findall(r"static const char \*const (\w+)\[\]\s*=\s*\{(.*?)\};", source, re.DOTALL):
+        words[name] = c_strings(re.sub(r"/\*.*?\*/", "", body, flags=re.DOTALL))
     table = source[source.index("server_rule_definitions[] ="):]
     table = table[:table.index("\n};")]
     rules = {}
-    for kind, arguments in re.findall(r"RULE_(INTEGER|BOOLEAN|CHOICE)\((.*?)\),\s*$", table, re.S | re.M):
+    for kind, arguments in re.findall(r"RULE_(INTEGER|BOOLEAN|CHOICE)\((.*?)\),\s*$", table, re.DOTALL | re.MULTILINE):
         key, alias, where = re.match(r'\s*"(\w+)",\s*(NULL|"\w+"),\s*"(\w+)"', arguments).groups()
         rest = [part.strip() for part in arguments.split(",")]
         rule = {"kind": kind.lower(), "alias": None if alias == "NULL" else alias.strip('"'), "table": where}
@@ -53,7 +54,7 @@ def rule_table():
 
 def engine_tables():
     source = (ROOT / "port/linux/src/server_toml.c").read_text()
-    return c_strings(re.search(r"engine_tables\[\]\s*=\s*\{(.*?)\};", source, re.S).group(1))
+    return c_strings(re.search(r"engine_tables\[\]\s*=\s*\{(.*?)\};", source, re.DOTALL).group(1))
 
 
 def gametype_engines():
@@ -61,7 +62,7 @@ def gametype_engines():
     gametypes = (ROOT / "port/linux/game/server_gametypes.c").read_text()
     engine = (ROOT / "source/game/game_engine.c").read_text()
     builders = {}
-    for builder, body in re.findall(r"^struct game_variant \*(build_game_variant_\w+)\(\n(.*?)^\}", engine, re.S | re.M):
+    for builder, body in re.findall(r"^struct game_variant \*(build_game_variant_\w+)\(\n(.*?)^\}", engine, re.DOTALL | re.MULTILINE):
         found = re.search(r"result\.game_engine_index = game_engine_(\w+);", body)
         if found:
             builders[builder] = found.group(1)
@@ -70,7 +71,7 @@ def gametype_engines():
         engines[name] = builders[builder]
     for alias, name in re.findall(r'\{ "(\w+)", "(\w+)" \}', gametypes):
         engines[alias] = engines[name]
-    opence = c_strings(re.search(r"server_opence_gametypes\[\]\s*=\s*\{(.*?)\};", gametypes, re.S).group(1))
+    opence = c_strings(re.search(r"server_opence_gametypes\[\]\s*=\s*\{(.*?)\};", gametypes, re.DOTALL).group(1))
     assert sorted(opence) == sorted(OPENCE_ENGINES), "OpenCE's gametypes changed: update OPENCE_ENGINES"
     engines.update(OPENCE_ENGINES)
     return engines

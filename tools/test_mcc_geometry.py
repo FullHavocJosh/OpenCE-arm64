@@ -5,15 +5,14 @@ they do not substitute for an in-game rendering test.
 """
 import os
 import re
-from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
-from harness import function, structure
+from harness import function
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,13 +77,14 @@ def geometry_tool(tmp_path_factory):
     # Exercise the real legacy callback with the same long strips. Its
     # original 16-bit count limit must remain effective for Xbox/CE.
     schema = (ROOT / "port/linux/game/tag_schema_models.c").read_text()
-    sizes = re.search(r"static short const model_vertex_type_sizes\[.*?\n};", schema, re.S).group()
+    sizes = re.search(r"static short const model_vertex_type_sizes\[.*?\n};", schema, re.DOTALL).group()
     legacy = output.parent / "legacy.c"
     legacy.write_text("""
 #include "cseries.h"
 #include "tag_files/tag_groups.h"
 #include "rasterizer/rasterizer_geometry.h"
 #include "models/model_definitions.h"
+#include "model_geometry_types.h"
 #include "tag_schema.h"
 #include <string.h>
 static byte vertex_data[96];
@@ -96,7 +96,7 @@ boolean tag_validate_contains(struct tag_validation *v,void const *p,unsigned lo
 boolean tag_validate_any_claimed(void const *p,unsigned long n) {(void)p;(void)n;return FALSE;}
 void *tag_validate_vertex_buffer_data(struct tag_validation *v,void const *p) {(void)v;(void)p;return vertex_data;}
 void *tag_validate_index_buffer_data(struct tag_validation *v,void const *p) {(void)v;(void)p;return index_data;}
-""" + structure(schema, "model_geometry_part") + "\n" + sizes + "\n" +
+""" + sizes + "\n" +
         function(schema, "model_geometry_part_check") + """
 int legacy_model_limits_check(void) {
     struct model_geometry_part part;
@@ -117,13 +117,13 @@ int legacy_model_limits_check(void) {
 """)
     command += [str(legacy)]
     command += ["-o", str(output), "-lkernel32"]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, result.stderr
     return output
 
 
 def run(tool, path, *args):
-    result = subprocess.run([str(tool), str(path), *map(str, args)], capture_output=True, text=True)
+    result = subprocess.run([str(tool), str(path), *map(str, args)], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode in (0, 1), result.stderr
     fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     assert fields["active_buffers"] == "0", result.stderr
@@ -136,6 +136,44 @@ def test_model_conversion_and_dispose(geometry_tool, tmp_path):
     code, fields = run(geometry_tool, path)
     assert code == 0
     assert fields["created_buffers"] == "2"
+
+
+@pytest.mark.parametrize("group,layers,lit,expected", [
+    ("sotr", 0, False, 2), ("schi", 0, False, 2), ("sgla", 0, False, 0),
+    ("sotr", 1, False, 0), ("sotr", 0, True, 0),
+])
+def test_bsp_group_without_baked_uvs(geometry_tool, tmp_path, group, layers, lit, expected):
+    data = geometry_map()
+    # Reuse the model's slot for a shader. Append a BSP with two distinct
+    # material ranges so one baked stream must preserve the whole group.
+    shader = 0xE1760002
+    data[0xC00+0x68:0xC00+0x6C] = group[::-1].encode("ascii")
+    struct.pack_into("<I", data, 0xC00+0x800+0x48, layers)
+    offset, size = len(data), 0x600
+    address = 0x54000000 - size
+    vertex_start = offset + size
+    data.extend(bytes(size + 2 * 3 * 56 + 3 * 20))
+    struct.pack_into("<I", data, 8, len(data))
+    struct.pack_into("<3I", data, 0xC00+0x7B0, offset, size, address)
+    struct.pack_into("<3I", data, offset, address+0x18, len(data)-vertex_start, vertex_start)
+    data[offset+0x14:offset+0x18] = b"psbs"
+    root = offset + 0x18
+    struct.pack_into("<2I", data, root+0xF8, 2, address+0x2A0)
+    struct.pack_into("<6H", data, offset+0x2A0, 0, 1, 2, 0, 1, 2)
+    struct.pack_into("<2I", data, root+0x104, 1, address+0x2C0)
+    struct.pack_into("<2I", data, offset+0x2C0+0x14, 2, address+0x300)
+    for i in range(2):
+        material = offset + 0x300 + 0x100*i
+        struct.pack_into("<I", data, material+12, shader)
+        struct.pack_into("<2I", data, material+20, i, 1)
+        struct.pack_into("<2I", data, material+0xB4, 3, i*3*56)
+    if lit:
+        struct.pack_into("<2I", data, material+0xC8, 3, 2*3*56)
+    path = tmp_path/"unrelated.map"
+    path.write_bytes(data)
+    code, fields = run(geometry_tool, path)
+    assert code == 0
+    assert int(fields["unlightmapped_surfaces"]) == expected
 
 
 @pytest.mark.parametrize("failure_at", [0, 1])
@@ -156,7 +194,7 @@ def test_model_material_correction_preserves_geometry(geometry_tool, tmp_path, s
     assert code == 0
     assert fields["created_buffers"] == "2"
     assert fields["shader_sum"] == ("-1" if shader == 0xffff else "0")
-    result = subprocess.run([str(geometry_tool), str(path)], capture_output=True, text=True)
+    result = subprocess.run([str(geometry_tool), str(path)], capture_output=True, text=True)  # noqa: PLW1510
     assert ("missing material" in result.stderr) == (shader not in (0, 0xffff))
 
 
@@ -334,7 +372,7 @@ def test_geometry_failure_names_source_model_and_element(geometry_tool, tmp_path
     struct.pack_into("<" + encoding, data, offset, value)
     path = tmp_path / "diagnostic.map"
     path.write_bytes(data)
-    result = subprocess.run([str(geometry_tool), str(path)], capture_output=True, text=True)
+    result = subprocess.run([str(geometry_tool), str(path)], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 1
     assert "'mod.gbxmodel'" in result.stderr
     assert "geometries[0].parts[0]" in result.stderr

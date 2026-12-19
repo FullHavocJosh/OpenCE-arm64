@@ -29,7 +29,7 @@ pkg-config and the development packages of SDL3, OpenGL ES and EGL
 3. Enter `ninja linux_arm64_guest linux_arm64_host`.
 
 The build writes `build/linux-arm64/halo_host` and
-`build/linux-arm64/halo_guest.elf`. Copy them together.
+`build/linux-arm64/opence_guest.elf`. Copy them together.
 
 ## Running
 
@@ -39,7 +39,7 @@ go in `save/` under it. The settings file (`config.toml`) and the broker
 list are kept there too.
 
 `HALO_GUEST_ELF` selects a guest image other than the default, which is the
-`halo_guest.elf` next to the executable.
+`opence_guest.elf` next to the executable.
 
 A first start without a `maps/` folder asks for an Xbox disc image, the
 same flow as the x86 build.

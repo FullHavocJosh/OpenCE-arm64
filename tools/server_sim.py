@@ -76,10 +76,10 @@ COMMAND_LINE = 511
 ROTATION_TEXT = 4096
 ENTRY_TEXT = 255
 NOTICE_SIZE = 128
-NETWORK_VERSION = 38
+NETWORK_VERSION = 46
 # the RCON's hello's capabilities, and the status's (server_http.c's server_http_capabilities)
 CAPABILITIES = ["events", "status", "rotation", "settings", "bans", "owner_web", "ban_address", "stop",
-                "event_addresses", "identity", "vpn", "link"]
+                "event_addresses", "identity", "vpn", "link", "ops"]
 # the VPN policy's netlist (server_netlist.c): a master's list the simulator holds, and the addresses it lists
 VPN_LISTED = ("198.51.100.0", "198.51.100.255")
 VPN_REASONS = ("vpn_link_required", "vpn_blocked", "vpn_link_invalid", "vpn_link_too_new", "vpn_link_in_use")
@@ -124,25 +124,25 @@ def csp_problems(name, text):
     problems = []
     kind = name.rsplit(".", 1)[-1].lower()
     if kind in ("html", "svg"):
-        for match in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", text, re.I | re.S):
-            if kind == "svg" or not re.search(r"\bsrc\s*=", match.group(1), re.I) or match.group(2).strip():
+        for match in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", text, re.IGNORECASE | re.DOTALL):
+            if kind == "svg" or not re.search(r"\bsrc\s*=", match.group(1), re.IGNORECASE) or match.group(2).strip():
                 problems.append("an inline <script>")
-        if re.search(r"<style\b", text, re.I):
+        if re.search(r"<style\b", text, re.IGNORECASE):
             problems.append("a <style> element")
         for tag in re.finditer(r"<[A-Za-z][^>]*>", text):
-            if re.search(r"\sstyle\s*=", tag.group(0), re.I):
+            if re.search(r"\sstyle\s*=", tag.group(0), re.IGNORECASE):
                 problems.append("a style= attribute: " + tag.group(0)[:60])
-            if re.search(r"\son[a-z]+\s*=", tag.group(0), re.I):
+            if re.search(r"\son[a-z]+\s*=", tag.group(0), re.IGNORECASE):
                 problems.append("an on*= attribute: " + tag.group(0)[:60])
-        if re.search(r"javascript:", text, re.I):
+        if re.search(r"javascript:", text, re.IGNORECASE):
             problems.append("a javascript: address")
         for match in re.finditer(r"\b(?:src|href|xlink:href|action|srcset|poster|data)\s*=\s*[\"']?\s*((?:https?:)?//)",
-                                 text, re.I):
+                                 text, re.IGNORECASE):
             tag_start = text.rfind("<", 0, match.start())
             tag = text[tag_start:match.start()]
-            if not re.match(r"<a\b", tag, re.I):
+            if not re.match(r"<a\b", tag, re.IGNORECASE):
                 problems.append("an external request: " + text[match.start():match.start() + 60])
-        if kind == "svg" and re.search(r"<foreignObject\b", text, re.I):
+        if kind == "svg" and re.search(r"<foreignObject\b", text, re.IGNORECASE):
             problems.append("a foreignObject")
     elif kind == "js":
         for pattern, what in _JS_FORBIDDEN:
@@ -150,13 +150,13 @@ def csp_problems(name, text):
                 line = text.count("\n", 0, match.start()) + 1
                 problems.append(f"{what} (line {line})")
     elif kind == "css":
-        if re.search(r"@import\b", text, re.I):
+        if re.search(r"@import\b", text, re.IGNORECASE):
             problems.append("an @import")
-        for match in re.finditer(r"url\(\s*['\"]?([^'\")]*)", text, re.I):
+        for match in re.finditer(r"url\(\s*['\"]?([^'\")]*)", text, re.IGNORECASE):
             target = match.group(1).strip()
-            if re.match(r"(?:[a-z]+:|//)", target, re.I):
+            if re.match(r"(?:[a-z]+:|//)", target, re.IGNORECASE):
                 problems.append("a url() the policy blocks: " + target[:60])
-        if re.search(r"expression\s*\(", text, re.I):
+        if re.search(r"expression\s*\(", text, re.IGNORECASE):
             problems.append("an expression()")
     return problems
 
@@ -195,6 +195,7 @@ BUILTINS = {
     "swat": ("slayer", True, "SWAT"), "infection": ("slayer", True, "Infection"), "gun_game": ("slayer", False, "Gun Game"),
     "hardcore": ("slayer", True, "Hardcore"), "hardcore_ctf": ("ctf", True, "HC CTF"),
     "hardcore_oddball": ("oddball", True, "HC Oddball"), "hardcore_king": ("king", True, "HC King"),
+    "headhunter": ("king", False, "Headhunter"), "team_headhunter": ("king", True, "Team Hunter"),
 }
 GAMETYPE_ALIASES = {"ffa": "slayer", "ffa_slayer": "slayer", "teamslayer": "team_slayer", "tslayer": "team_slayer",
                     "koth": "king", "team_koth": "team_king", "iron_ctf": "ironctf", "teamrace": "team_race",
@@ -230,13 +231,14 @@ SCHEMA = [
     _field("universal", "invisible", "boolean", "Players are always camouflaged"),
     _field("universal", "generic_equipment", "boolean", "Every map starts players with the same weapons"),
     _field("universal", "vehicle_riding", "boolean", "Players standing on a vehicle are carried by it", alias="riding"),
+    _field("universal", "enemy_vehicle_entry", "boolean", "Enter empty seats in vehicles occupied by opponents"),
     _field("universal", "weapon_set", "choice", "The weapons on the map", alias="weapons",
            choices=["normal", "pistols", "rifles", "plasma", "sniper", "no_sniping", "rocket_launchers", "shotguns",
                     "short_range", "human", "no_grenades", "covenant", "classic", "heavy"]),
     _field("universal", "vehicle_set", "choice", "The vehicles on the map", alias="vehicles",
            choices=["default", "none", "warthog", "ghost", "scorpion"]),
     _field("universal", "goal_radar", "choice", "How the flag, the ball or the hill is shown",
-           choices=["motion_tracker", "nav_point", "none"]),
+           choices=["motion_tracker", "nav_point", "none", "nav_point_in_view"]),
     _field("options", "time_limit", "integer", "The game's minutes; 0 for no limit", alias="time", low=0, high=1440),
     _field("options", "friendly_fire", "choice", "Damage to teammates", alias="ff",
            choices=["on", "off", "shields_only", "explosives_only"]),
@@ -251,6 +253,10 @@ SCHEMA = [
     _field("options", "primary_weapon", "choice", "A custom loadout's first weapon", choices=LOADOUT_WEAPONS),
     _field("options", "secondary_weapon", "choice", "A custom loadout's second weapon", choices=LOADOUT_WEAPONS),
     _field("options", "no_map_weapons", "boolean", "No weapons lie on the map"),
+    _field("options", "frag_grenades", "integer", "Frag grenades each player spawns with; no rule for the game's usual",
+           low=0, high=4),
+    _field("options", "plasma_grenades", "integer", "Plasma grenades each player spawns with; no rule for the game's "
+           "usual", low=0, high=4),
     _field("options", "team_vehicles", "choice", "Each team's vehicles: the vehicle set's (gametype), every one the "
            "map places (pc), or the counts below (custom)", choices=["gametype", "pc", "custom"]),
     _field("options", "warthogs", "integer", "Warthogs of each team, with team_vehicles custom", low=0, high=4),
@@ -272,6 +278,8 @@ SCHEMA = [
     _field("slayer", "no_kill_penalty", "boolean", "No point taken for a suicide", engine="slayer"),
     _field("slayer", "kill_in_order", "boolean", "Players must be killed in order", engine="slayer"),
     _field("king", "moving_hill", "boolean", "The hill moves", engine="king"),
+    _field("king", "multi_hill", "integer", "Hills in play at once, 2 to 5; 0 or 1 for one", engine="king",
+           low=0, high=5, alias="hills"),
     _field("oddball", "random_start", "boolean", "The ball starts at a random place", engine="oddball"),
     _field("oddball", "ball_spawn_delay", "boolean", "The ball respawns after a delay", engine="oddball"),
     _field("oddball", "speed_with_ball", "integer", "The ball carrier's speed", engine="oddball", low=0, high=3),
@@ -374,6 +382,9 @@ def default_settings():
         _setting("server.team_start", "string", "one", "A team game: \"one\" starts with one team's players, "
                  "\"both\" waits for a player on each team, \"skip\" skips team games while one player waits.",
                  "HALO_SERVER_TEAM_START", choices=["one", "both", "skip"]),
+        _setting("server.one_team_ends_game", "boolean", False, "true: a team game ends as soon as only one team's "
+                 "players are in it, as the Xbox game's does. false: it goes on to its score or time limit.",
+                 "HALO_SERVER_ONE_TEAM_ENDS_GAME"),
         _setting("server.team_switch", "boolean", True, "A player in a team game may say \"!switch\" in the chat to "
                  "change teams (not in Infection; with auto team balance, only to the smaller team).",
                  "HALO_SERVER_TEAM_SWITCH"),
@@ -451,10 +462,16 @@ def default_settings():
                  "turns the gametype's riding override off, so multiplayer uses network.vehicle_riding. A map's own "
                  "choice still wins. Changes count from the next map.",
                  "HALO_SERVER_VEHICLE_RIDING_OVERRIDE_GAMETYPE"),
+        _setting("server.enemy_vehicle_entry", "boolean", False, "Allow players to enter empty seats in vehicles "
+                 "occupied by opponents when server.enemy_vehicle_entry_override_gametype is true.",
+                 "HALO_SERVER_ENEMY_VEHICLE_ENTRY"),
+        _setting("server.enemy_vehicle_entry_override_gametype", "boolean", False, "Use server.enemy_vehicle_entry "
+                 "in place of the gametype's ENEMY VEHICLE ENTRY rule in multiplayer. Changes count from the next map.",
+                 "HALO_SERVER_ENEMY_VEHICLE_ENTRY_OVERRIDE_GAMETYPE"),
         _setting("server.map_vote", "boolean", False, "The players vote for the next game in the lobby.",
                  "HALO_SERVER_MAP_VOTE"),
         _setting("server.map_vote_choices", "integer", 4, "The entries a map vote offers.",
-                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=8),
+                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=6),
         _setting("server.map_vote_seconds", "integer", 20, "How long a map vote runs.", "HALO_SERVER_MAP_VOTE_SECONDS",
                  low=5, high=120),
     ]
@@ -729,6 +746,7 @@ class Player:
         self.joined = int(time.time())
         self.muted_until = None
         self.muted = False
+        self.op = False
         self.address = f"203.0.113.{10 + machine}"
         self.hwid = hashlib.sha256(name.encode()).hexdigest()[:32]
         # (its Discord account: a verified one's, a pass that checked, for every other machine; else what it says)
@@ -746,7 +764,8 @@ class Player:
         hardware id for the owner (or with server.log_addresses)"""
         value = {"slot": self.slot, "name": self.name, "team": self.team, "score": self.score, "kills": self.kills,
                  "deaths": self.deaths, "assists": self.assists, "ping": self.ping if playing else None,
-                 "machine": self.machine, "joined": self.joined, "muted": self.muted, "client": self.client}
+                 "machine": self.machine, "joined": self.joined, "muted": self.muted, "op": self.op,
+                 "client": self.client}
         if addresses:
             value.update(address=self.address, hwid=self.hwid, discord_id=self.discord_id,
                          discord_name=self.discord_name, discord_verified=self.discord_verified)
@@ -800,6 +819,10 @@ COMMANDS = [
     ("sv_vpn_fetch", None, "admin", "", "fetches the master servers' netlists now"),
     ("mute", None, "moderator", "<player> [minutes]", "mutes a player's chat and voice for everyone"),
     ("unmute", None, "moderator", "<player>", "unmutes a player"),
+    ("sv_op", "op", "admin", "<player>",
+     "makes a player an OP, with a code of their own (said back): no vote kicks them, and they have the chat's commands"),
+    ("sv_deop", "deop", "admin", "<player|#number|name>", "makes an OP a player again"),
+    ("sv_ops", None, "admin", "", "ops.txt's OPs"),
     ("sv_map", None, "moderator", "<map> [gametype]", "plays that game now (the rotation goes on after)"),
     ("sv_map_next", "sv_next", "moderator", "", "ends the game, no scores, and plays the next"),
     ("sv_end_game", None, "moderator", "", "ends the game: its scores, then the next"),
@@ -860,6 +883,7 @@ class Sim:
         self.log_lines = deque(maxlen=LOG_RING)
         self.connections = []
         self.players = {}
+        self.ops = []
         self.next_machine = 1
         self.names = deque(PLAYER_NAMES)
         self.gametype_files = dict(GAMETYPE_FILES)
@@ -1059,8 +1083,7 @@ class Sim:
             return entry
         if colon:
             gametype = gametype_text.strip()
-            if not gametype or len(gametype) >= 32 or not plain.fullmatch(gametype[5:] if gametype.startswith("file=")
-                                                                          else gametype):
+            if not gametype or len(gametype) >= 32 or not plain.fullmatch(gametype.removeprefix("file=")):
                 entry["rejected"] = f"\"{gametype}\" is not a gametype's name"
                 return entry
             entry["gametype"] = gametype.lower()
@@ -1360,9 +1383,8 @@ class Sim:
                 self.score_changed = False
                 fields = {"team_scores": list(self.team_scores)} if self.current["teams"] else {}
                 self.emit("score", "game", players=self.players_json("viewer"), **fields)
-        elif self.state == "postgame":
-            if self.state_ticks >= 10:
-                self.advance()
+        elif self.state == "postgame" and self.state_ticks >= 10:
+            self.advance()
 
     def script(self):
         """what the players do: kills, chat, joins and leaves, a map shared,
@@ -1478,11 +1500,11 @@ class Sim:
         if len(words) >= 2 and words[1] == "--json":
             return [json.dumps(status, separators=(",", ":"))]
         uptime = status["uptime"]
-        lines = [f"{status['name']}: {status['state']}, up {uptime // 3600}h{uptime // 60 % 60:02d}m, "
+        lines = [(f"{status['name']}: {status['state']}, up {uptime // 3600}h{uptime // 60 % 60:02d}m, "
                  f"{self.games_hosted} game{'' if self.games_hosted == 1 else 's'} played; OpenCE {BUILD}, network "
-                 f"version {NETWORK_VERSION}",
-                 f"game: {self.current['gametype']} on {self.current['map']}, {len(self.players)} of "
-                 f"{self.value('server.max_players')} players"]
+                 f"version {NETWORK_VERSION}"),
+                 (f"game: {self.current['gametype']} on {self.current['map']}, {len(self.players)} of "
+                 f"{self.value('server.max_players')} players")]
         entry = status["rotation"]["next"]
         if entry:
             lines.append(f"next: {entry['gametype']} on {entry['map']}")
@@ -1580,6 +1602,55 @@ class Sim:
             raise Failed("tell: give a player and the text")
         self.find_player("tell", words[1])
         return self.notice(printable_text(rest_after_words(line, 2), NOTICE_SIZE))
+
+    def c_sv_op(self, line, words, role):
+        if len(words) < 2:
+            raise Failed("sv_op: give a player's slot (sv_players) or name")
+        player = self.find_player("sv_op", words[1])
+        again = player.op
+        # (a code of the server's letters; the list keeps its hash, the
+        # player's machine the hash it signed in with)
+        code = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(10))
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        self.ops = [op for op in self.ops if op["name"].lower() != player.name.lower()]
+        self.ops.append({"hash": digest, "name": player.name})
+        player.op = True
+        if again:
+            self.log("info", "moderation", f"{player.name} has a new OP code ({role})")
+        else:
+            self.log("info", "moderation", f"{player.name} is an OP now ({role})")
+            self.moderation_event("op", player.name, role)
+        said = "has a new code, the old one no more" if again else "is an OP"
+        return [f"sv_op: {player.name} {said}; their code is {code} (they say !op {code} in the chat after joining)"]
+
+    def c_sv_deop(self, line, words, role):
+        if len(words) < 2:
+            raise Failed("sv_deop: give a player, or an OP's #number or name (sv_ops)")
+        target = words[1]
+        found = None
+        if target.startswith("#"):
+            if target[1:].isdigit() and int(target[1:]) < len(self.ops):
+                found = self.ops[int(target[1:])]
+        else:
+            if not target[0].isdigit():
+                found = next((op for op in self.ops if op["name"].lower() == target.lower()), None)
+            if not found:
+                player = self.find_player("sv_deop", target)
+                found = next((op for op in self.ops if player.op and op["name"].lower() == player.name.lower()), None)
+        if not found:
+            raise Failed(f"sv_deop: {target} is not an OP (sv_ops lists them)")
+        self.ops.remove(found)
+        for player in self.players.values():
+            if player.name.lower() == found["name"].lower():
+                player.op = False
+        self.log("info", "moderation", f"{found['name']} is no OP now ({role})")
+        self.moderation_event("deop", found["name"], role)
+        return []
+
+    def c_sv_ops(self, line, words, role):
+        if not self.ops:
+            return ["no OPs (sv_op <player> makes one)"]
+        return [f"#{index} {op['name']}" for index, op in enumerate(self.ops)]
 
     def c_kick(self, line, words, role):
         if len(words) < 2:
@@ -1913,8 +1984,8 @@ class Sim:
         self.log("info", "server", f"stopping (exit code {code}) once "
                  f"{'the game is over' if after == 'game' else 'nobody plays'}: the listings withdrawn, new players "
                  "refused")
-        return lines + [f"stopping once {'this game is over' if after == 'game' else 'nobody plays'} (exit code {code}); "
-                        "the listings withdrawn, new players refused"]
+        return lines + [(f"stopping once {'this game is over' if after == 'game' else 'nobody plays'} (exit code {code}); "
+                        "the listings withdrawn, new players refused")]
 
     c_sv_restart = c_sv_stop
 
@@ -2156,7 +2227,7 @@ class Request:
         origin = self.header("origin")
         if origin == "null":
             return self.header("sec-fetch-site") == "same-origin"
-        scheme, separator, host = origin.partition("://")
+        _scheme, separator, host = origin.partition("://")
         return bool(separator and self.host() and host.lower() == self.host().lower())
 
 
@@ -2419,6 +2490,7 @@ def h_players(api, request, session, body):
     return Response(200, {"ok": True, "players": api.sim.players_json(session.role)})
 
 
+@route("POST", r"/api/players/(\d{1,3})/(op|deop)", "admin")
 @route("POST", r"/api/players/(\d{1,3})/(kick|ban|mute|unmute|tell)", "moderator")
 def h_player_action(api, request, session, body, slot, action):
     sim = api.sim
@@ -2842,7 +2914,7 @@ class WsConnection:
             fin, opcode, payload = self.frame()
             if opcode == 0x8:
                 code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
-                raise WsClose(1000 if code in (1000, 1001) else 1000, "goodbye")
+                raise WsClose(1000 if code in (1000, 1001) else 1000, "goodbye")  # noqa: RUF034
             if opcode == 0x9:
                 self.send_frame(0xA, payload)
                 continue
@@ -3119,7 +3191,7 @@ class Handler(socketserver.BaseRequestHandler):
                     buffer += chunk
                 request.body, buffer = buffer[:length], buffer[length:]
                 sock.settimeout(None)
-            except (OSError, socket.timeout):
+            except (TimeoutError, OSError):
                 return
             if request.path == "/ws" and "websocket" in request.header("upgrade").lower():
                 self.websocket(request, buffer)
@@ -3129,7 +3201,7 @@ class Handler(socketserver.BaseRequestHandler):
             else:
                 try:
                     response = Api(sim).handle(request)
-                except Exception as failure:  # (a bug of the simulator's: answered, and shown)
+                except Exception as failure:  # (a bug of the simulator's: answered, and shown)  # noqa: BLE001
                     print(f"server_sim: {request.method} {request.path}: {failure!r}", file=sys.stderr, flush=True)
                     response = error(500, "internal", str(failure))
             if response is None:

@@ -57,7 +57,7 @@ jobs:
       - name: Collect the binaries
         run: |
           mkdir bin
-          cp build/linux-arm64/halo_host build/linux-arm64/halo_guest.elf bin/
+          cp build/linux-arm64/halo_host build/linux-arm64/opence_guest.elf bin/
           cp -a sdl-prefix/lib/libSDL3.so* bin/
       - uses: actions/upload-artifact@v6
         with:

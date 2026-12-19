@@ -10,7 +10,16 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run  # noqa: E402
+from harness import (
+    CHECK_FAILED,
+    build,
+    constant,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+)
 
 CASES = ["split-words", "rest-after-words", "printable-text", "durations", "integers", "ban-fields", "find-player",
          "player-matches", "ban-limits"]
@@ -53,7 +62,7 @@ NEGATIVE_CONTROLS = {
     "slots-unchecked": (("|| !network_player_is_valid(&game->players[number])", ""), "find_player", "find-player"),
     "names-by-case": (("tolower((unsigned char)name[index]) != tolower((unsigned char)text[index])",
                        "name[index] != text[index]"), "name_begins_with", "find-player"),
-    "matches-any-case": (("return !strcmp(current, name);", "return !strcasecmp(current, name);"),
+    "matches-any-case": (("return !strcmp(current, name);", "return !csstrcasecmp(current, name);"),
                          "server_status_player_matches", "player-matches"),
     "names-uncut": (("&&\n\t\tindex < size - 1; index++)", "; index++)"), "server_status_player_name",
                     "player-matches"),
@@ -94,5 +103,5 @@ def test_case(case):
 @pytest.mark.parametrize("control", NEGATIVE_CONTROLS)
 def test_negative_control(control):
     fault, faulty_function, case = NEGATIVE_CONTROLS[control]
-    status, output = run(build("server_command_words", generated(fault, faulty_function)), case)
+    status, _output = run(build("server_command_words", generated(fault, faulty_function)), case)
     assert status == CHECK_FAILED, f"the code with a fault ({control}) passed '{case}': the test cannot see it"

@@ -6,13 +6,13 @@ game builds into its own widget tags when the menus' map (`ui.map`) loads
 (`port/linux/game/menu_tags.c`). They then work like the Xbox's menus: with a
 controller, the keyboard and the mouse, on every port.
 
-| Path | Contents |
-| --- | --- |
-| `ce/*.xml` | The PC version's screens, one file for each folder of its tags, laid out as it has them; `ce/strings.xml` their text, `ce/bitmaps.xml` their pictures |
-| `ce/shell/...png` | The pictures, drawn from the high-res redraws in `svg/` (up to 4x), else a placeholder |
-| `NON_HANDDRAWN.md` | The pictures that are not redraws: those drawn from the Xbox's map (the player's own), and the placeholders, to be redrawn |
-| `UNWIRED.md` | The menus' functions that do nothing yet: the lists they fill are empty, and the settings they change do not change |
-| `menus.json` | The files the game embeds |
+| Path               | Contents                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ce/*.xml`         | The PC version's screens, one file for each folder of its tags, laid out as it has them; `ce/strings.xml` their text, `ce/bitmaps.xml` their pictures |
+| `ce/shell/...png`  | The pictures, drawn from the high-res redraws in `svg/` (up to 4x), else a placeholder                                                                |
+| `NON_HANDDRAWN.md` | The pictures that are not redraws: those drawn from the Xbox's map (the player's own), and the placeholders, to be redrawn                            |
+| `UNWIRED.md`       | The menus' functions that do nothing yet: the lists they fill are empty, and the settings they change do not change                                   |
+| `menus.json`       | The files the game embeds                                                                                                                             |
 
 `tools/ce_menus.py` writes all of them from the PC version's tags and the
 redraws, but the settings screens (Controls Setup, Gamepads, Mouse, Audio,
@@ -114,27 +114,27 @@ A screen, or a part of one. Its children are `<widget>` elements in it, or
 `<child widget="name" x="" y=""/>` for one defined elsewhere (a widget can
 be a child of many).
 
-| Attribute | Value |
-| --- | --- |
-| `name` | Its name, unique (the game knows it as `pc\<name>`, and shows the last part) |
-| `type` | `container` (the default), `text`, `spinner` or `column_list` |
-| `x`, `y` | Where it is in its parent (a `<widget>` inside another) |
-| `left`, `top`, `width`, `height` | Its area; 0, 0, 640 and 480 if not given |
-| `flags` | Widget flags (below), separated by spaces |
-| `bitmap` | Its background: a `<bitmap>` |
-| `string_list`, `string_index` | Its text: a `<strings>` and the number in it |
-| `text` | Its text, given here |
-| `font` | `large`, `small`, `terminal`, or a font tag of the map |
-| `color` | The text's colour, `#RRGGBB` or `#AARRGGBB`. Focused text is white. |
-| `align`, `text_x`, `text_y` | `left`, `right` or `center`, and where the text starts in it |
-| `text_flags` | `editable`, `password`, `flashing`, `no_focus_test` |
-| `list_flags` | `items_in_code`, `items_from_strings` (a spinner showing its strings), `one_tooltip`, `single_preview` |
-| `strings`, `setting`, `values` | A spinner's values as shown, separated by `\|`; its `config.toml` setting and the values written for each (`port setting load` and `port setting save`) |
-| `header_bitmap`, `footer_bitmap`, `header_bounds`, `footer_bounds` | A list's header and footer: a `<bitmap>` and "top left bottom right" |
-| `description` | A column list's extended description: a widget |
-| `controller` | `1` to `4`, or `any` (the default); a `<child>`'s or `child_controller`: the one it is for |
-| `auto_close`, `auto_close_fade` | It closes itself after this many milliseconds, fading for this many |
-| `platform` | `desktop`, `android` or `web`, or several separated by spaces: it is only there. Every element takes this. |
+| Attribute                                                          | Value                                                                                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                                                             | Its name, unique (the game knows it as `pc\<name>`, and shows the last part)                                                                            |
+| `type`                                                             | `container` (the default), `text`, `spinner` or `column_list`                                                                                           |
+| `x`, `y`                                                           | Where it is in its parent (a `<widget>` inside another)                                                                                                 |
+| `left`, `top`, `width`, `height`                                   | Its area; 0, 0, 640 and 480 if not given                                                                                                                |
+| `flags`                                                            | Widget flags (below), separated by spaces                                                                                                               |
+| `bitmap`                                                           | Its background: a `<bitmap>`                                                                                                                            |
+| `string_list`, `string_index`                                      | Its text: a `<strings>` and the number in it                                                                                                            |
+| `text`                                                             | Its text, given here                                                                                                                                    |
+| `font`                                                             | `large`, `small`, `terminal`, or a font tag of the map                                                                                                  |
+| `color`                                                            | The text's colour, `#RRGGBB` or `#AARRGGBB`. Focused text is white.                                                                                     |
+| `align`, `text_x`, `text_y`                                        | `left`, `right` or `center`, and where the text starts in it                                                                                            |
+| `text_flags`                                                       | `editable`, `password`, `flashing`, `no_focus_test`                                                                                                     |
+| `list_flags`                                                       | `items_in_code`, `items_from_strings` (a spinner showing its strings), `one_tooltip`, `single_preview`                                                  |
+| `strings`, `setting`, `values`                                     | A spinner's values as shown, separated by `\|`; its `config.toml` setting and the values written for each (`port setting load` and `port setting save`) |
+| `header_bitmap`, `footer_bitmap`, `header_bounds`, `footer_bounds` | A list's header and footer: a `<bitmap>` and "top left bottom right"                                                                                    |
+| `description`                                                      | A column list's extended description: a widget                                                                                                          |
+| `controller`                                                       | `1` to `4`, or `any` (the default); a `<child>`'s or `child_controller`: the one it is for                                                              |
+| `auto_close`, `auto_close_fade`                                    | It closes itself after this many milliseconds, fading for this many                                                                                     |
+| `platform`                                                         | `desktop`, `android` or `web`, or several separated by spaces: it is only there. Every element takes this.                                              |
 
 Widget flags: `pass_unhandled_to_focused_child` (an event it does not handle
 goes to its focused child: a screen needs it for its list to get events),
@@ -153,19 +153,19 @@ to its first such child.
 What a widget does for an event: `event` (one or more, separated by spaces)
 and what to do.
 
-| Attribute | Value |
-| --- | --- |
-| `event` | `a`, `b`, `x`, `y`, `black`, `white`, `left_trigger`, `right_trigger`, `up`, `down`, `left`, `right`, `start`, `back`, `left_thumb`, `right_thumb`, `stick_up`, `stick_down`, `stick_left`, `stick_right`, `right_stick_up`, `right_stick_down`, `right_stick_left`, `right_stick_right`, `created`, `deleted`; the PC version's `get_focus`, `lose_focus`, `left_mouse`, `middle_mouse`, `right_mouse`, `double_click`, `custom_activation` and `post_render`, which this engine never sends (but `custom_activation`: `emit custom activation event` and `single prev cl item activated` send it) |
-| `run` | A function: the game's, as its tags name them; the PC version's; the port's (below); or `unwired <name>`, which does nothing (`UNWIRED.md`) |
-| `open`, `replace`, `focus` | A widget to open, to open in its place, to give the focus |
-| `back` | `true`: back to the screen before |
-| `close` | `current`, `all`, or `other` (with `widget`) |
-| `reload` | `self`, or `other` (with `widget`) |
-| `branch` | `true`: if `run` fails, open its `<conditional>` widget |
-| `otherwise` | A widget to open if `run` fails (a `<conditional>` and `branch` in one) |
-| `script` | A script of the menus' scenario to run |
-| `label` | Kept as the script's name, not run (as the tags keep it) |
-| `sound` | A sound tag of the map to play |
+| Attribute                  | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event`                    | `a`, `b`, `x`, `y`, `black`, `white`, `left_trigger`, `right_trigger`, `up`, `down`, `left`, `right`, `start`, `back`, `left_thumb`, `right_thumb`, `stick_up`, `stick_down`, `stick_left`, `stick_right`, `right_stick_up`, `right_stick_down`, `right_stick_left`, `right_stick_right`, `created`, `deleted`; the PC version's `get_focus`, `lose_focus`, `left_mouse`, `middle_mouse`, `right_mouse`, `double_click`, `custom_activation` and `post_render`, which this engine never sends (but `custom_activation`: `emit custom activation event` and `single prev cl item activated` send it) |
+| `run`                      | A function: the game's, as its tags name them; the PC version's; the port's (below); or `unwired <name>`, which does nothing (`UNWIRED.md`)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `open`, `replace`, `focus` | A widget to open, to open in its place, to give the focus                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `back`                     | `true`: back to the screen before                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `close`                    | `current`, `all`, or `other` (with `widget`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `reload`                   | `self`, or `other` (with `widget`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `branch`                   | `true`: if `run` fails, open its `<conditional>` widget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `otherwise`                | A widget to open if `run` fails (a `<conditional>` and `branch` in one)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `script`                   | A script of the menus' scenario to run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `label`                    | Kept as the script's name, not run (as the tags keep it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `sound`                    | A sound tag of the map to play                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 On the keyboard, A is Enter or Space, B is Backspace or F, Start is Escape and
 Back is F1. The mouse picks the item under it, clicks A, right-clicks B and
@@ -190,8 +190,10 @@ widgets, `initialize sp level list solo`, `solo level set map` and `set
 difficulty` are the port's, as the Xbox's take the Xbox's widgets. The
 settings screens': `port settings save` (OK) writes the settings changed
 (config.toml's, or `profile.<field>`: the profile being edited) and applies
-them, `port settings defaults` shows the defaults, `port settings help` the
-help of the row chosen; HDR Calibration's `port hdr calibration` (a
+them, `port settings defaults` shows the defaults, `port settings keep` (on
+a row that opens one of the screen's pages) keeps the values changed for
+the screen's OK or Cancel on the way back, `port settings help` the help
+of the row chosen; HDR Calibration's `port hdr calibration` (a
 `<data>`) has the renderer draw the pattern of the row chosen at the values
 shown; Controls Setup's `controls ...` bind the keyboard
 and mouse's controls (Enter takes the next key or button pressed; left and

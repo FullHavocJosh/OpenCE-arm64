@@ -9,7 +9,16 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run, structure  # noqa: E402
+from harness import (
+    CHECK_FAILED,
+    build,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 CASES = ["own-counts", "stable-slots", "reused-late", "reused-dropped", "no-slot", "split-screen", "new-map",
          "occlusion-off"]
@@ -46,20 +55,20 @@ NEGATIVE_CONTROLS = {
                                 "return (short)(LENS_FLARE_OCCLUSION_UNREAD_INDEX+lens_flare_index);"),
                                ("lens_flare_occlusion_visible_pixels",
                                 "if (test_index==NONE || test_index>=LENS_FLARE_OCCLUSION_SLOT_COUNT)\n\t\treturn NONE;",
-                                "if (test_index==NONE)\n\t\treturn NONE;\n"
+                                ("if (test_index==NONE)\n\t\treturn NONE;\n"
                                 "\tif (test_index>=LENS_FLARE_OCCLUSION_SLOT_COUNT)\n"
-                                "\t\treturn rasterizer_widget_get_occlusion_test_result(test_index);")), "no-slot"),
+                                "\t\treturn rasterizer_widget_get_occlusion_test_result(test_index);"))), "no-slot"),
     # with no slot found, the count at the index no flare's is read at read: the latest flare's there
     "no-slot-read": ((("lens_flare_occlusion_visible_pixels",
                        "if (test_index==NONE || test_index>=LENS_FLARE_OCCLUSION_SLOT_COUNT)\n\t\treturn NONE;",
-                       "if (test_index==NONE)\n\t\treturn NONE;\n"
+                       ("if (test_index==NONE)\n\t\treturn NONE;\n"
                        "\tif (test_index>=LENS_FLARE_OCCLUSION_SLOT_COUNT)\n"
-                       "\t\treturn rasterizer_widget_get_occlusion_test_result(test_index);"),), "no-slot"),
+                       "\t\treturn rasterizer_widget_get_occlusion_test_result(test_index);")),), "no-slot"),
     # a flare tested in one slot for every window it is in
     "windows-share-a-slot": ((("lens_flare_occlusion_test_index",
                                "byte const *visibility= lens_flare_occlusion_test_results_get(lens_flare_parameters);",
-                               "byte const *visibility= lens_flare_occlusion_test_results_get(lens_flare_parameters) - "
-                               "(lens_flare_parameters->compressed_window_index & _lens_flare_window_index_mask);"),),
+                               ("byte const *visibility= lens_flare_occlusion_test_results_get(lens_flare_parameters) - "
+                               "(lens_flare_parameters->compressed_window_index & _lens_flare_window_index_mask);")),),
                              "split-screen"),
     # the slots kept from one map to the next: a new map's flare at an old one's marker reads the old one's count
     "slots-kept-over-map": ((("rasterizer_lights_reset_for_new_map",
@@ -99,5 +108,18 @@ def test_case(case):
 @pytest.mark.parametrize("control", NEGATIVE_CONTROLS)
 def test_negative_control(control):
     fault, case = NEGATIVE_CONTROLS[control]
-    status, output = run(build("lens_flare_occlusion", generated(fault)), case)
+    status, _output = run(build("lens_flare_occlusion", generated(fault)), case)
     assert status == CHECK_FAILED, f"the occlusion code with a fault ({control}) passed '{case}': the test cannot see it"
+
+
+def test_new_structure_bsp_sees_its_flares_anew():
+    """A structure bsp switched to clears the bsp lens flare markers' visibilities and the occlusion slots, which the
+    old bsp's markers at the same indices left; the switch calls it once the new bsp is current."""
+    lights = read("source/rasterizer/rasterizer_lights.c").replace("\r\n", "\n")
+    reset = function(lights, "rasterizer_lights_reset_for_new_structure_bsp")
+    assert "memset(local_lens_flare_occlusion_test_results2, 0, sizeof(local_lens_flare_occlusion_test_results2));" \
+        in reset
+    assert "memset(lens_flare_occlusion_slots, 0, sizeof(lens_flare_occlusion_slots));" in reset
+    switch = function(read("source/scenario/scenario.c").replace("\r\n", "\n"), "scenario_switch_structure_bsp")
+    assert switch.index("global_structure_bsp_index = structure_bsp_index;") < \
+        switch.index("rasterizer_lights_reset_for_new_structure_bsp();")

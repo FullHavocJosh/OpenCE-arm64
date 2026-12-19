@@ -3,8 +3,8 @@
 The web build runs the game in a web browser, as WebAssembly. It is the
 same game and platform layer as the Linux build, with the OpenGL ES renderer
 of the Android build drawing through WebGL 2. Play it at
-<https://halocombatevolved.com/>: every build of `main` that passes on all
-platforms is published there (and as `halo-web-release.zip` in the release,
+<https://halocombatevolved.com/>: each [release](../../README.md#publishing-a-release)
+is published there (and as `halo-web-release.zip` in the release,
 for your own server).
 
 The site serves no game data. The page copies the `maps/` folder out of your
@@ -169,14 +169,14 @@ through (some company and school networks) keeps a browser out of rooms.
 
 For testing, the page's address takes:
 
-| Parameter | Effect |
-| --- | --- |
-| `?room=<secret>` | Joins that room (32 hex digits); `?brokers=ws://host:port[,...]` uses other MQTT brokers (WebSocket listeners), for rooms and internet play, as the tests do. |
-| `?join=<code>` | Joins that internet game once the game starts (an invite's 64 hex digits, as a `halo://join/` link ends). |
+| Parameter         | Effect                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `?room=<secret>`  | Joins that room (32 hex digits); `?brokers=ws://host:port[,...]` uses other MQTT brokers (WebSocket listeners), for rooms and internet play, as the tests do.                         |
+| `?join=<code>`    | Joins that internet game once the game starts (an invite's 64 hex digits, as a `halo://join/` link ends).                                                                             |
 | `?set=NAME=value` | Sets a setting's environment variable (the settings table in [port/linux/README.md](../linux/README.md)); repeat it for more. `?set=HALO_GL_DEBUG=1` reports WebGL errors in the log. |
-| `?menu=<screen>` | Opens a menu screen (`debug.menu_open`). |
-| `?map=<level>` | Starts a level: `a10`, or `levels\test\bloodgulch\bloodgulch`. The page writes `init.txt` for it, and removes it at the next visit without `?map=`. |
-| `?play` | Starts the game at once (when the game data is there). |
+| `?menu=<screen>`  | Opens a menu screen (`debug.menu_open`).                                                                                                                                              |
+| `?map=<level>`    | Starts a level: `a10`, or `levels\test\bloodgulch\bloodgulch`. The page writes `init.txt` for it, and removes it at the next visit without `?map=`.                                   |
+| `?play`           | Starts the game at once (when the game data is there).                                                                                                                                |
 
 ## Updates
 
@@ -285,7 +285,7 @@ data channel opens as signalling would have it; the browser sends it
 messages of every size, which come back, then again with a tenth of the
 datagrams lost each way. The internet play test needs the maps (`ui.map`
 and the multiplayer maps, which each browser imports) and the Linux build
-(`build/linux/halo`), and plays three games through a local broker: two
+(`build/linux/opence`), and plays three games through a local broker: two
 browsers by invite, the native build hosting with a browser joining from the
 server browser, and the reverse (`debug.network_test` `browse`,
 `debug.network_test_public`).
@@ -483,7 +483,7 @@ Once, an owner of the organization sets it up:
 4. Nothing else: the deployment needs no secret, and the `github-pages`
    environment appears with the first one (give it no required reviewer).
 
-Later, Cloudflare can serve the site (proxied, SSL *Full (strict)*) with a
+Later, Cloudflare can serve the site (proxied, SSL _Full (strict)_) with a
 response header rule adding `Cross-Origin-Opener-Policy: same-origin`,
 `Cross-Origin-Embedder-Policy: require-corp` and
 `Cross-Origin-Resource-Policy: same-origin`: the first visit then needs no
@@ -493,21 +493,21 @@ jsDelivr).
 
 ## Files
 
-| File | What it is |
-| --- | --- |
-| `tools/web_build.py` | The `ninja web` graph |
-| `port/web/halo_sdl3.py` | SDL 3.4.16 as an Emscripten port |
-| `port/web/src/web_main.c` | The entry point: the page's arguments, storage mount and memory initialization |
-| `port/web/src/web_memory.c` | The ordinary heap limit and CE tag-window initialization; MCC reservations remain in `port/linux/src/mcc_memory.c` |
-| `port/web/src/web_mcc_storage.c`, `web_mcc_library.js` | MCC download publication, visibility, quota and bounded page requests |
-| `port/web/src/web_net.c` | The sockets inside the page, the room's other browsers, and the brokers' WebSockets |
-| `port/web/src/web_p2p.c` | Internet play's WebRTC connections |
-| `port/web/src/web_memory_watch.c` | The memory watch by hashing |
-| `port/web/src/web_gl_host.c` | The renderer's services for WebGL 2 |
-| `port/web/src/web_stubs.c` | UPnP and an MSVC intrinsic |
-| `port/web/src/web_shared.h`, `web_touch.c` | The words of memory the page reads and writes: frames shown, the touch controls' state |
-| `port/web/src/web_library.js`, `web_pre.js` | The JavaScript halves: messages to the page, the brokers' WebSockets, the workers' errors |
-| `port/web/site/` | The page (`index.html`, `app.js`, `style.css`), touch controls, rooms and WebRTC; separate Xbox, CE, MCC and mod importers; `map-import-storage.js` and `map-storage-worker.js` own browser transactions; service worker, manifest and icons |
-| `port/web/stamp_version.py`, `licenses.py` | `version.json` and `licenses.txt` |
-| `port/web/tests/` | The tests above |
-| `tools/web_serve.py` | A local server for the site |
+| File                                                   | What it is                                                                                                                                                                                                                                   |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/web_build.py`                                   | The `ninja web` graph                                                                                                                                                                                                                        |
+| `port/web/halo_sdl3.py`                                | SDL 3.4.16 as an Emscripten port                                                                                                                                                                                                             |
+| `port/web/src/web_main.c`                              | The entry point: the page's arguments, storage mount and memory initialization                                                                                                                                                               |
+| `port/web/src/web_memory.c`                            | The ordinary heap limit and CE tag-window initialization; MCC reservations remain in `port/linux/src/mcc_memory.c`                                                                                                                           |
+| `port/web/src/web_mcc_storage.c`, `web_mcc_library.js` | MCC download publication, visibility, quota and bounded page requests                                                                                                                                                                        |
+| `port/web/src/web_net.c`                               | The sockets inside the page, the room's other browsers, and the brokers' WebSockets                                                                                                                                                          |
+| `port/web/src/web_p2p.c`                               | Internet play's WebRTC connections                                                                                                                                                                                                           |
+| `port/web/src/web_memory_watch.c`                      | The memory watch by hashing                                                                                                                                                                                                                  |
+| `port/web/src/web_gl_host.c`                           | The renderer's services for WebGL 2                                                                                                                                                                                                          |
+| `port/web/src/web_stubs.c`                             | UPnP and an MSVC intrinsic                                                                                                                                                                                                                   |
+| `port/web/src/web_shared.h`, `web_touch.c`             | The words of memory the page reads and writes: frames shown, the touch controls' state                                                                                                                                                       |
+| `port/web/src/web_library.js`, `web_pre.js`            | The JavaScript halves: messages to the page, the brokers' WebSockets, the workers' errors                                                                                                                                                    |
+| `port/web/site/`                                       | The page (`index.html`, `app.js`, `style.css`), touch controls, rooms and WebRTC; separate Xbox, CE, MCC and mod importers; `map-import-storage.js` and `map-storage-worker.js` own browser transactions; service worker, manifest and icons |
+| `port/web/stamp_version.py`, `licenses.py`             | `version.json` and `licenses.txt`                                                                                                                                                                                                            |
+| `port/web/tests/`                                      | The tests above                                                                                                                                                                                                                              |
+| `tools/web_serve.py`                                   | A local server for the site                                                                                                                                                                                                                  |

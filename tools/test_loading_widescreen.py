@@ -1,9 +1,9 @@
 """Record the production stock renderer and feedback capture; no retail assets."""
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -17,12 +17,13 @@ def test_stock_loading_framing(tmp_path):
     if not compiler:
         pytest.skip("clang is required")
     feature = (ROOT / "port/linux/src/loading_widescreen.c").read_text()
-    feature = re.sub(r'^#include "[^\n]+"\s*$', '', feature, flags=re.M)
+    feature = re.sub(r'^#include "[^\n]+"\s*$', '', feature, flags=re.MULTILINE)
     game = (ROOT / "source/interface/progress_bar.c").read_text()
     renderer = function(game, "progress_bar_render")
     capture = function((ROOT / "port/linux/src/d3d8_gl.c").read_text(), "front_buffer_take")
     source = (ROOT / "tools/harness/tests/loading_widescreen.c").read_text()
     source = source.replace("/* FEATURE */", feature).replace("/* RENDERER */", renderer)
+    source = source.replace("/* STANDALONE */", function(game, "progress_bar_present_standalone"))
     source = source.replace("/* CAPTURE */", capture)
     # Unobserved device calls still execute through harmless test stubs.
     ignored = ["SetRenderState", "SetTextureStageState", "SetTexture", "Clear", "SetVertexShader"]
@@ -37,7 +38,7 @@ def test_stock_loading_framing(tmp_path):
         command[1:1] = ["--target=i686-pc-windows-msvc", "-fuse-ld=lld"]
     else:
         command += ["-lm"]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr
-    result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)
+    result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr

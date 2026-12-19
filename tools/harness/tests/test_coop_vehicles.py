@@ -2,13 +2,15 @@
 import re
 import sys
 from pathlib import Path
+
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import build, read, run, mutated, CHECK_FAILED
+from harness import CHECK_FAILED, build, mutated, read, run
+
 
 def generated(fault=None):
-    source = re.sub(r'^#include.*\n', '', read('port/linux/game/coop_vehicles.c'), flags=re.M)
+    source = re.sub(r'^#include.*\n', '', read('port/linux/game/coop_vehicles.c'), flags=re.MULTILINE)
     if fault:
         source = mutated(source, *fault)
     return (('under_test.inc', source),)
@@ -43,7 +45,7 @@ def test_menu():
     row = rows[names.index('coop_extra_vehicles')]
     assert row[2] == ['PER PLAYER', 'STATIC MULTIPLIER', 'NONE']
     assert row[3][0].replace('\\n', ' ') == (
-        "Vehicles respawn after being driven a short distance based on the number of players: "
-        "by two thirds the value of 'Per Player' for each player past the first.")
+        "Vehicles respawn after a short drive. Each player past the first "
+        "adds two thirds of the 'Per Player' amount in extra vehicles.")
     assert '"network.coop_vehicles", _config_string' in read('port/linux/src/port_config.c')
     assert 'coop_vehicles_register(result, scenario_object);' in read('source/objects/objects.c')

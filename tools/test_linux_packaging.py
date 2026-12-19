@@ -118,14 +118,14 @@ def test_flatpak_rejects_armv7(tmp_path):
 
 
 def test_appdir_aarch64(tmp_path):
-    out = _stage("aarch64", ["halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
-    for name in ("halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"):
+    out = _stage("aarch64", ["halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
+    for name in ("halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"):
         assert (out / "usr/bin" / name).is_file()
     _check_common(out)
     apprun = (out / "AppRun").read_text()
     assert apprun.startswith("#!/bin/sh\n")
     assert "LD_LIBRARY_PATH" in apprun
-    assert "usr/bin/halo_guest.elf" in apprun
+    assert "usr/bin/opence_guest.elf" in apprun
     assert 'exec "$HERE/usr/bin/halo_host" "$@"' in apprun
 
 
@@ -179,10 +179,10 @@ def test_flatpak_manifest_x86_64(tmp_path):
 
 
 def test_flatpak_manifest_aarch64(tmp_path):
-    manifest = _manifest("aarch64", ["halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
+    manifest = _manifest("aarch64", ["halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"], tmp_path)
     module = _check_flatpak_common(manifest)
     paths = [s["path"] for s in module["sources"]]
-    for name in ("halo_host", "halo_guest.elf", "libSDL3.so.0", "libSDL3.so"):
+    for name in ("halo_host", "opence_guest.elf", "libSDL3.so.0", "libSDL3.so"):
         assert name in paths
     assert "add-extensions" not in manifest
     commands = "\n".join(module["build-commands"])

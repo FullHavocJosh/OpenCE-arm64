@@ -6,7 +6,18 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, constant, enum_with, function, inline, mutated, read, run, structure
+from harness import (
+    CHECK_FAILED,
+    build,
+    constant,
+    enum_with,
+    function,
+    inline,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 CASE_CHECK = 'value = hs_value_still_exists(\n\t\tactual_type==_hs_passthrough ? desired_type : actual_type,\n\t\tvalue);\n'
 ARGUMENTS_CHECK = 'values[value_index] = hs_value_still_exists(\n\t\t\tformal_parameters[value_index],\n\t\t\tvalues[value_index]);\n'
@@ -14,7 +25,7 @@ ARGUMENTS_CHECK = 'values[value_index] = hs_value_still_exists(\n\t\t\tformal_pa
 
 def define(source, name):
     """A #define, with its continuation lines."""
-    match = re.search(r'^#define\s+' + re.escape(name) + r'\b(?:[^\n]*\\\n)*[^\n]*', source, re.M)
+    match = re.search(r'^#define\s+' + re.escape(name) + r'\b(?:[^\n]*\\\n)*[^\n]*', source, re.MULTILINE)
     if not match:
         raise LookupError(f'define not found in the sources: {name}')
     return match.group(0) + '\n'
@@ -22,7 +33,7 @@ def define(source, name):
 
 def evaluator(hs, name):
     """A script function's evaluator, as hs.c writes it with its macro."""
-    match = re.search(r'^HS_EVALUATE_RETURN_BOOLEAN\(' + re.escape(name) + r'\b.*$', hs, re.M)
+    match = re.search(r'^HS_EVALUATE_RETURN_BOOLEAN\(' + re.escape(name) + r'\b.*$', hs, re.MULTILINE)
     if not match:
         raise LookupError(f'evaluator not found in the sources: {name}')
     return match.group(0) + '\n'
@@ -128,6 +139,8 @@ def generated(fault=None):
     code += 'union hs_boolean_result { boolean boolean; long value; };\n'
     code += define(hs, 'HS_EVALUATE_RETURN_BOOLEAN')
     code += evaluator(hs, 'scenario_trigger_volume_test_object_evaluate')
+    # (what the volume test found, as co-op's BSP switches note it: not under test here)
+    code += 'static boolean hs_volume_found(long thread, short volume, boolean found) { return found; }\n'
     code += evaluator(hs, 'hs_trigger_volume_test_objects_any_evaluate')
     return (('types.inc', types), ('under_test.inc', code))
 

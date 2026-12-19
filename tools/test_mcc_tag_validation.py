@@ -1,13 +1,12 @@
 """Exercise MCC traversal and the real shared callback dispatch without assets."""
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
 from harness import constant, structure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,7 +89,7 @@ void validation_free(void *p) {
                      "source/interface/weapon_hud_interface_definition.h",
                      "source/bitmaps/bitmap_group.h"]:
             header = (ROOT / path).read_text()
-            declarations.extend(structure(header, name) for name in re.findall(r"^struct (\w+)\s*\{", header, re.M))
+            declarations.extend(structure(header, name) for name in re.findall(r"^struct (\w+)\s*\{", header, re.MULTILINE))
         effects = (GAME / "tag_schema_effects.c").read_text()
         for name in ["weapon_hud_overlay_item", "weapon_hud_overlay_definition",
                      "weapon_hud_overlays_element", "weapon_hud_crosshair_definition",
@@ -122,8 +121,8 @@ typedef struct {float x,y;} real_point2d;
             schemas.append(f"#define {name} {constant(effects, name)}")
         for name in ["weapon_hud_overlay_item", "weapon_hud_overlay", "weapon_hud_overlays_element",
                      "weapon_hud_crosshair_item", "weapon_hud_crosshairs_element"]:
-            fields = re.search(r"static struct tag_schema_field const " + name + r"_fields\[\]\s*=\s*\{.*?\n\};", effects, re.S)
-            schema = re.search(r"static struct tag_schema_definition const " + name + r"_schema\s*=.*?;", effects, re.S)
+            fields = re.search(r"static struct tag_schema_field const " + name + r"_fields\[\]\s*=\s*\{.*?\n\};", effects, re.DOTALL)
+            schema = re.search(r"static struct tag_schema_definition const " + name + r"_schema\s*=.*?;", effects, re.DOTALL)
             assert fields and schema, name
             schemas.extend([fields.group(), schema.group()])
         (directory / "hud_test_schemas.inc").write_text("\n".join(schemas))
@@ -139,7 +138,7 @@ typedef struct {float x,y;} real_point2d;
 void error(short level,char const *text,...);
 ''' + hud_source)
         command[1:1] = ["-DMCC_HUD_VALIDATION", str(hud_file)]
-    built = subprocess.run(command, capture_output=True, text=True)
+    built = subprocess.run(command, capture_output=True, text=True)  # noqa: PLW1510
     assert built.returncode == 0, built.stdout + built.stderr
     if hud:
         return binary
@@ -149,17 +148,156 @@ void error(short level,char const *text,...);
     legacy.write_text('''
 #include "cseries.h"
 #include "tag_schema.h"
-struct tag_schema_group const *const tag_schema_group_lists[] = {NULL};
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+struct infer_node { struct tag_reference ref; };
+static struct tag_schema_field const infer_node_fields[] = {
+    TAG_SCHEMA_REFERENCE(struct infer_node, ref, NULL),
+    TAG_SCHEMA_END
+};
+static struct tag_schema_field const infer_leaf_fields[] = { TAG_SCHEMA_END };
+static struct tag_schema_definition const infer_node_schema =
+    TAG_SCHEMA_DEFINITION(infer_node, struct infer_node, infer_node_fields);
+static struct tag_schema_definition const infer_leaf_schema =
+    TAG_SCHEMA_DEFINITION(infer_leaf, struct infer_node, infer_leaf_fields);
+static struct tag_schema_group const infer_groups[] = {
+    {'sbsp', {NONE, NONE}, &infer_node_schema},
+    {'vehi', {'obje', NONE}, &infer_node_schema},
+    {'bitm', {NONE, NONE}, &infer_leaf_schema},
+    {0, {0, 0}, NULL}
+};
+struct tag_schema_group const *const tag_schema_group_lists[] = {infer_groups, NULL};
 struct tag_schema_group const tag_schema_custom_edition_groups[] = {{0, {0, 0}, NULL}};
-void tag_validate_report(char const *message) { (void)message; }
-int main(void) { return tag_validate_corrections() != 0; }
+
+static int report_calls;
+void tag_validate_report(char const *message) { (void)message; report_calls++; }
+
+struct ce_instance {
+    unsigned long group_tag;
+    unsigned long parent_group_tags[2];
+    long tag_index;
+    char *name;
+    void *base_address;
+    unsigned long unused[2];
+};
+struct ce_header {
+    struct ce_instance *instances;
+    long scenario_tag_index;
+    unsigned long checksum;
+    long tag_count;
+    long reserved[5];
+    unsigned long signature;
+};
+struct ce_cache {
+    struct ce_header header;
+    struct ce_instance instances[3];
+    struct infer_node nodes[2];
+    char empty_name[4];
+};
+struct ce_bsp {
+    unsigned long root_address;
+    struct infer_node root;
+};
+
+static int check_infer_groups(void) {
+    struct ce_cache cache;
+    struct ce_bsp bsp;
+    unsigned long const bsp_addr = 0x50000000UL;
+    long regrouped;
+
+    memset(&cache, 0, sizeof(cache));
+    cache.header.instances = cache.instances;
+    cache.header.tag_count = 3;
+    cache.header.signature = 'tags';
+    cache.instances[0].group_tag = 'sbsp';
+    cache.instances[0].tag_index = 0x00010000L;
+    cache.instances[0].name = cache.empty_name;
+    cache.instances[1].group_tag = 'XXXX';
+    cache.instances[1].tag_index = 0x00020001L;
+    cache.instances[1].name = cache.empty_name;
+    cache.instances[1].base_address = &cache.nodes[0];
+    cache.instances[2].group_tag = 'YYYY';
+    cache.instances[2].tag_index = 0x00030002L;
+    cache.instances[2].name = cache.empty_name;
+    cache.instances[2].base_address = &cache.nodes[1];
+    cache.nodes[0].ref.index = NONE;
+    cache.nodes[1].ref.index = NONE;
+
+    memset(&bsp, 0, sizeof(bsp));
+    bsp.root_address = bsp_addr + (unsigned long)offsetof(struct ce_bsp, root);
+    bsp.root.ref.group_tag = 'bitm';
+    bsp.root.ref.index = 0x00020001L;
+
+    /* 1. BSP-only inference counts pending BSP groups and never reports garbage. */
+    report_calls = 0;
+    tag_validate_custom_edition_note_structure_bsp(
+        &cache, sizeof(cache), 0, &bsp, sizeof(bsp), bsp_addr, "ce_bsp_only");
+    if (report_calls != 0) { fprintf(stderr, "note_bsp reports=%d\\n", report_calls); return 1; }
+    regrouped = tag_validate_custom_edition_infer_groups(&cache, sizeof(cache), sizeof(cache), "ce_bsp_only");
+    if (regrouped != 1 || report_calls != 0 || cache.instances[1].group_tag != 'bitm') {
+        fprintf(stderr, "bsp_only regrouped=%ld reports=%d\\n", regrouped, report_calls);
+        return 2;
+    }
+
+    /* 2. Multi-BSP accumulation + BSP-inferred tag chaining + parent groups. */
+    cache.instances[1].group_tag = 'XXXX';
+    cache.instances[1].parent_group_tags[0] = 0;
+    cache.instances[1].parent_group_tags[1] = 0;
+    cache.nodes[0].ref.group_tag = 'bitm';
+    cache.nodes[0].ref.index = 0x00030002L;
+    bsp.root.ref.group_tag = 'vehi';
+    tag_validate_custom_edition_note_structure_bsp(
+        &cache, sizeof(cache), 0, &bsp, sizeof(bsp), bsp_addr, "ce_chain");
+    tag_validate_custom_edition_note_structure_bsp(
+        &cache, sizeof(cache), 1, &bsp, sizeof(bsp), bsp_addr, "ce_chain");
+    regrouped = tag_validate_custom_edition_infer_groups(&cache, sizeof(cache), sizeof(cache), "ce_chain");
+    if (regrouped != 2 || report_calls != 0 ||
+        cache.instances[1].group_tag != 'vehi' || cache.instances[1].parent_group_tags[0] != 'obje' ||
+        cache.instances[1].parent_group_tags[1] != (unsigned long)NONE ||
+        cache.instances[2].group_tag != 'bitm') {
+        fprintf(stderr, "chain regrouped=%ld reports=%d\\n", regrouped, report_calls);
+        return 3;
+    }
+
+    /* 3. Repeated call resets regrouped to 0 when nothing remains unknown. */
+    regrouped = tag_validate_custom_edition_infer_groups(&cache, sizeof(cache), sizeof(cache), "ce_chain");
+    if (regrouped != 0 || report_calls != 0) {
+        fprintf(stderr, "repeat regrouped=%ld reports=%d\\n", regrouped, report_calls);
+        return 4;
+    }
+
+    /* 4. Early return on invalid header clears pending BSP groups (no cross-map leak). */
+    cache.instances[1].group_tag = 'XXXX';
+    tag_validate_custom_edition_note_structure_bsp(
+        &cache, sizeof(cache), 0, &bsp, sizeof(bsp), bsp_addr, "ce_bad");
+    cache.header.signature = 0;
+    regrouped = tag_validate_custom_edition_infer_groups(&cache, sizeof(cache), sizeof(cache), "ce_bad");
+    cache.header.signature = 'tags';
+    if (regrouped != 0 || report_calls != 0) {
+        fprintf(stderr, "bad regrouped=%ld reports=%d\\n", regrouped, report_calls);
+        return 5;
+    }
+    regrouped = tag_validate_custom_edition_infer_groups(&cache, sizeof(cache), sizeof(cache), "ce_next");
+    if (regrouped != 0 || report_calls != 0 || cache.instances[1].group_tag != 'XXXX') {
+        fprintf(stderr, "leak regrouped=%ld reports=%d\\n", regrouped, report_calls);
+        return 6;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && !strcmp(argv[1], "infer_groups")) return check_infer_groups();
+    return tag_validate_corrections() != 0;
+}
 ''')
     legacy_binary = directory / ("legacy.exe" if os.name == "nt" else "legacy")
     standalone = command[:command.index(str(GAME / "mcc_tag_validate.c"))] + [
         str(GAME / "tag_validate.c"), str(legacy), "-o", str(legacy_binary)]
-    linked = subprocess.run(standalone, capture_output=True, text=True)
+    linked = subprocess.run(standalone, capture_output=True, text=True)  # noqa: PLW1510
     assert linked.returncode == 0, linked.stdout + linked.stderr
-    assert subprocess.run([str(legacy_binary)], timeout=30).returncode == 0
+    assert subprocess.run([str(legacy_binary)], timeout=30).returncode == 0  # noqa: PLW1510
     return binary
 
 
@@ -179,7 +317,7 @@ def hud_validation_tool(tmp_path_factory):
     "hud_prefix_short_first", "hud_prefix_long_first", "hud_tail_short_first", "hud_tail_long_first",
 ])
 def test_hud_conversion_preserves_validation(hud_validation_tool, case):
-    result = subprocess.run([str(hud_validation_tool), case], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([str(hud_validation_tool), case], capture_output=True, text=True, timeout=30)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -199,14 +337,20 @@ def test_hud_conversion_preserves_validation(hud_validation_tool, case):
                                      "palette_bad_index", "palette_outside", "palette_overlap",
                                      "syntax_full", "syntax_overflow", "syntax_outside", "syntax_overlap", "syntax_legacy"])
 def test_mcc_validation(validation_tool, case):
-    result = subprocess.run([str(validation_tool), case], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([str(validation_tool), case], capture_output=True, text=True, timeout=30)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_rejected_nested_field_has_authoring_path(validation_tool):
-    result = subprocess.run([str(validation_tool), "nested_data"], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([str(validation_tool), "nested_data"], capture_output=True, text=True, timeout=30)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout + result.stderr
     assert "scenario.scenario" in result.stdout
     assert "children[0]" in result.stdout
     assert "children[0].data" in result.stdout
     assert "data overlaps another allocation" in result.stdout
+
+
+def test_custom_edition_group_inference(validation_tool):
+    legacy_binary = validation_tool.with_name("legacy.exe" if os.name == "nt" else "legacy")
+    result = subprocess.run([str(legacy_binary), "infer_groups"], capture_output=True, text=True, timeout=30)  # noqa: PLW1510
+    assert result.returncode == 0, result.stdout + result.stderr

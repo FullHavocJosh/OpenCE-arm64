@@ -83,7 +83,7 @@ static void resolve_roots(int argc, char **argv)
 	mkdir(save_root, 0775);
 }
 
-/* halo_guest.elf: HALO_GUEST_ELF, else next to the executable */
+/* opence_guest.elf: HALO_GUEST_ELF, else next to the executable */
 static const char *guest_image_path(char *buffer, size_t size)
 {
 	const char *from_environment = getenv("HALO_GUEST_ELF");
@@ -93,9 +93,9 @@ static const char *guest_image_path(char *buffer, size_t size)
 		return from_environment;
 	base = SDL_GetBasePath();
 	if (base)
-		snprintf(buffer, size, "%shalo_guest.elf", base);
+		snprintf(buffer, size, "%sopence_guest.elf", base);
 	else
-		snprintf(buffer, size, "halo_guest.elf");
+		snprintf(buffer, size, "opence_guest.elf");
 	return buffer;
 }
 

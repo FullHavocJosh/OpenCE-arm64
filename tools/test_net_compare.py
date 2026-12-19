@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import net_compare  # noqa: E402
+import net_compare
 
 
 def player(index, x, y=10.0, z=0.5, *, dead=False, kills=0, deaths=0, grenades="2/2", rounds=60, team=0, machine=0):
@@ -134,7 +134,7 @@ def test_tolerance_refused(setting, reason):
 
 
 def test_tolerance_reported_without_a_traceback(tmp_path):
-    result = subprocess.run([sys.executable, str(Path(net_compare.__file__)), "--tolerance", "persist=3.5",
+    result = subprocess.run([sys.executable, str(Path(net_compare.__file__)), "--tolerance", "persist=3.5",  # noqa: PLW1510
                              "--compare", "a", "b"], capture_output=True, text=True)
     assert result.returncode == 2
     assert "persist takes a whole number" in result.stderr and "Traceback" not in result.stderr
@@ -146,14 +146,20 @@ def make_data(tmp_path):
     return data
 
 
-def test_copy_of_a_flat_folder(tmp_path):
+@pytest.mark.parametrize("program,paired", [("halo", False), ("halo", True), ("opence", True)])
+def test_copy_of_a_flat_folder(tmp_path, program, paired):
     build = tmp_path / "build"
     build.mkdir()
     (build / "halo").write_text("#!/bin/sh\n")
+    if paired:
+        (build / "opence").write_text("game")
     (build / "libSDL3.so.0").write_text("")
     (build / "config.toml").write_text("")
-    copy = net_compare.prepare_copy(tmp_path / "work", "A", build / "halo", make_data(tmp_path))
-    assert copy["executable"] == tmp_path / "work/A/bin/halo"
+    copy = net_compare.prepare_copy(tmp_path / "work", "A", build / program, make_data(tmp_path))
+    assert copy["executable"] == tmp_path / "work/A/bin" / program
+    if paired:
+        game = tmp_path / "work/A/bin/opence"
+        assert game.read_text() == "game" and not game.is_symlink()
     assert (tmp_path / "work/A/bin/libSDL3.so.0").resolve() == build / "libSDL3.so.0"
     assert not (tmp_path / "work/A/bin/config.toml").exists()
     assert (copy["data"] / "maps").is_symlink()

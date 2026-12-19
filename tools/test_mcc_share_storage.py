@@ -1,10 +1,10 @@
 """Local receipts own downloads, never original packages or added user files."""
 import os
-from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from harness import function
@@ -57,9 +57,9 @@ static FILE *refuse_native(char const *p){(void)p;native_attempts++;return NULL;
  * exercises the mandatory successful-verification boundary and actual files. */
 static int verified(void *user,char const *path){(void)user;(void)path;return 1;}
 static void entry(struct mcc_share_file *file,int kind,char const *leaf,char const *text){
- struct mcc_sha256 hash;
+ struct sha256 hash;
  memset(file,0,sizeof(*file));file->kind=(uint8_t)kind;strcpy(file->leaf,leaf);file->size=(uint32_t)strlen(text);
- mcc_sha256_begin(&hash);mcc_sha256_add(&hash,text,(int)file->size);mcc_sha256_end(&hash,file->sha256);
+ sha256_begin(&hash);sha256_add(&hash,text,(int)file->size);sha256_end(&hash,file->sha256);
 }
 static void show(struct mcc_share_storage_item const *item){
  printf("%s\t%u\t%llu\t%s\t%s\t%s\t%s\n",item->folder,item->files,
@@ -181,13 +181,13 @@ def storage_tool(tmp_path_factory):
     source.write_text(DRIVER + "\n" + parser)
     filesystem = ROOT / "port/windows/src/win32_files.c" if sys.platform == "win32" else SRC / "posix_files.c"
     sources = [source, GAME / "mcc_share_storage.c", GAME / "mcc_share_stage.c",
-               GAME / "mcc_share_rules.c", GAME / "mcc_package.c", GAME / "mcc_sha256.c",
+               GAME / "mcc_share_rules.c", GAME / "mcc_package.c", SRC / "sha256.c",
                SRC / "posix_mcc_share.c", filesystem]
     if os.environ.get("MCC_SHARE_STORAGE_SANITIZE"):
         compiler = shutil.which("clang")
         assert compiler, "clang required for storage sanitizer coverage"
         exe = work / "storage"
-        result = subprocess.run([compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+        result = subprocess.run([compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",  # noqa: PLW1510
             "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer",
             "-I", str(work), "-I", str(GAME), *map(str, sources), "-o", str(exe)],
             capture_output=True, text=True)
@@ -197,7 +197,7 @@ def storage_tool(tmp_path_factory):
 
 
 def run(tool, mode, root, *args):
-    result = subprocess.run([str(tool), mode, str(root), *map(str, args)],
+    result = subprocess.run([str(tool), mode, str(root), *map(str, args)],  # noqa: PLW1510
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr
     if result.stderr:
@@ -294,7 +294,7 @@ int main(void){
 }
 ''')
     exe = compile_tool(tmp_path, [source])
-    result = subprocess.run([str(exe)], capture_output=True, text=True)
+    result = subprocess.run([str(exe)], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, result.stderr
 
 
@@ -470,7 +470,7 @@ def test_resource_reuse_does_not_follow_receipted_package_link(storage_tool, tmp
     outside = tmp_path / "outside"
     package.rename(outside)
     if sys.platform == "win32":
-        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(package), str(outside)], capture_output=True, text=True)
+        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(package), str(outside)], capture_output=True, text=True)  # noqa: PLW1510
         if result.returncode:
             pytest.skip("Directory junction creation unavailable: " + result.stderr.strip())
     else:
@@ -494,7 +494,7 @@ def test_linked_metadata_parent_never_deletes_outside_files(storage_tool, tmp_pa
     (package / "metadata").rename(outside)
     link = package / "metadata"
     if sys.platform == "win32":
-        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True, text=True)
+        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True, text=True)  # noqa: PLW1510
         if result.returncode:
             pytest.skip("Directory junction creation unavailable: " + result.stderr.strip())
     else:

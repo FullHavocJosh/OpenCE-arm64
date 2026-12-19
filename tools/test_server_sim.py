@@ -23,8 +23,8 @@ import pytest
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 
-import opence_rcon  # noqa: E402
-import server_sim  # noqa: E402
+import opence_rcon
+import server_sim
 
 UI = TOOLS.parent / "port" / "assets" / "server_ui"
 
@@ -82,7 +82,7 @@ class Sim:
             while True:
                 try:
                     chunk = connection.recv(65536)
-                except socket.timeout:
+                except TimeoutError:
                     break
                 if not chunk:
                     break
@@ -359,6 +359,30 @@ def test_player_actions_check_the_slot_and_name(sim):
     assert (status, body["error"]["code"], body["error"]["field"]) == (400, "schema", "minutes")
 
 
+def test_making_a_player_an_op_is_the_admins(sim):
+    moderator = sim.browser("moderator") if "role" in sim.browser.__code__.co_varnames else None
+    headers = sim.browser()
+    players = sim.request("GET", "/api/players", headers=headers)[2]["players"]
+    first = players[0]
+    assert first["op"] is False
+    if moderator:
+        status, _, body = sim.request("POST", f"/api/players/{first['slot']}/op", {"name": first["name"]}, headers=moderator)
+        assert status == 403
+    status, _, body = sim.request("POST", f"/api/players/{first['slot']}/op", {"name": first["name"]}, headers=headers)
+    assert status == 200 and body["ok"] is True and len(body["lines"]) == 1
+    # (the code once, to the admin: the list keeps its hash)
+    code = re.search(r"their code is ([a-z2-9]{10}) ", body["lines"][0])
+    assert code, body["lines"][0]
+    status, _, body = sim.request("POST", "/api/command", {"line": "sv_ops"}, headers=headers)
+    assert code.group(1) not in json.dumps(body)
+    players = sim.request("GET", "/api/players", headers=headers)[2]["players"]
+    assert next(player for player in players if player["slot"] == first["slot"])["op"] is True
+    status, _, body = sim.request("POST", f"/api/players/{first['slot']}/deop", {"name": first["name"]}, headers=headers)
+    assert status == 200
+    players = sim.request("GET", "/api/players", headers=headers)[2]["players"]
+    assert next(player for player in players if player["slot"] == first["slot"])["op"] is False
+
+
 def test_the_rotation_is_validated_whole(sim):
     headers = sim.browser()
     status, _, rotation = sim.request("GET", "/api/rotation", headers=headers)
@@ -442,6 +466,7 @@ def test_settings_secrets_and_pinned(sim):
     assert settings["server.name"]["value"] == "OpenCE Server" and settings["server.name"]["choices"] is None
     assert settings["server.log_format"]["choices"] == ["text", "json"]
     assert (settings["server.max_players"]["min"], settings["server.max_players"]["max"]) == (2, 127)
+    assert (settings["server.map_vote_choices"]["min"], settings["server.map_vote_choices"]["max"]) == (2, 6)
     status, _, body = sim.request("PUT", "/api/settings", {
         "server.motd": "Welcome", "server.frame_rate": 30, "server.max_players": 500, "server.nothing": 1,
         "server.log_addresses": True, "server.region": "eu\nwest"}, headers=headers)
@@ -473,7 +498,7 @@ def test_the_log_and_events_cursors(sim):
     assert [line["n"] for line in second["lines"]] == [4, 5]
     status, _, beyond = sim.request("GET", "/api/log?after=99999999", headers=headers)
     assert beyond["lines"][0]["n"] == 1
-    status, _, events = sim.request("GET", "/api/events?after=0", headers=headers)
+    status, _, events = sim.request("GET", "/api/events?after=0", headers=headers)  # noqa: RUF059
     assert events["events"][0]["event"] == "server_started"
     assert all(event["event"] not in ("status", "log") for event in events["events"])
     # (log and status events take no number of the events')
@@ -481,7 +506,7 @@ def test_the_log_and_events_cursors(sim):
     assert numbers == list(range(numbers[0], numbers[0] + len(numbers)))
     last = events["next"]
     sim.request("POST", "/api/command", {"line": "sv_reload"}, headers=headers)
-    status, _, later = sim.request("GET", f"/api/events?after={last}", headers=headers)
+    _status, _, later = sim.request("GET", f"/api/events?after={last}", headers=headers)
     assert [event["event"] for event in later["events"]] == ["reloaded"]
 
 
@@ -491,7 +516,7 @@ def test_the_log_and_events_cursors(sim):
 
 def test_the_owner_signs_in_from_loopback(fresh):
     sim = fresh("--still", "--tick", "0.05")
-    owner, cookie = sim.login("opence-owner")
+    owner, _cookie = sim.login("opence-owner")
     assert owner["role"] == "owner"
     headers = {"Authorization": "Bearer " + owner["token"]}
     # (the addresses, the owner's settings, the game's own console, quit)
@@ -653,7 +678,7 @@ def test_rcon_hello_auth_commands_and_events(sim):
     rcon = opence_rcon.Rcon(sim.url, password="opence-admin", by="tests")
     assert rcon.hello["type"] == "hello" and rcon.hello["protocol"] == 1
     assert rcon.hello["capabilities"] == ["events", "status", "rotation", "settings", "bans", "owner_web", "ban_address",
-                                          "stop", "event_addresses", "identity", "vpn", "link"]
+                                          "stop", "event_addresses", "identity", "vpn", "link", "ops"]
     assert rcon.role == "admin"
     reply = rcon.command("sv_status")
     assert reply["ok"] and reply["id"] == 1 and reply["lines"][0].startswith("OpenCE Server: playing")
@@ -794,7 +819,7 @@ def test_rcon_drop_cuts_the_socket(fresh):
 
 
 def rcon_cli(sim, *args):
-    return subprocess.run([sys.executable, str(TOOLS / "opence_rcon.py"), "--url", sim.url, *args],
+    return subprocess.run([sys.executable, str(TOOLS / "opence_rcon.py"), "--url", sim.url, *args],  # noqa: PLW1510
                           capture_output=True, text=True, timeout=30, env={**os.environ, "OPENCE_RCON_PASSWORD": ""})
 
 
@@ -805,7 +830,7 @@ def test_the_rcon_client_exit_codes(sim):
     assert failed.returncode == 1 and "admin role" in failed.stdout + failed.stderr
     refused = rcon_cli(sim, "--password", "wrong", "sv_version")
     assert refused.returncode == 2 and "refused" in refused.stderr
-    unreachable = subprocess.run([sys.executable, str(TOOLS / "opence_rcon.py"), "--url", "http://127.0.0.1:1",
+    unreachable = subprocess.run([sys.executable, str(TOOLS / "opence_rcon.py"), "--url", "http://127.0.0.1:1",  # noqa: PLW1510
                                   "--password", "x", "sv_version"], capture_output=True, text=True, timeout=30)
     assert unreachable.returncode == 2
     as_json = rcon_cli(sim, "--password", "opence-admin", "--json", "sv_players", "--json")
@@ -881,7 +906,7 @@ def test_vpn_policy_and_discord_bans(fresh):
     players = sim.request("GET", "/api/players", headers=owner)[2]["players"]
     assert all({"discord_id", "discord_name", "discord_verified"} <= set(player) for player in players), players
     assert "discord_id" not in sim.request("GET", "/api/players", headers=admin)[2]["players"][0]
-    verified = [player for player in players if player["discord_verified"]][0]
+    verified = next(player for player in players if player["discord_verified"])
     status, _, body = sim.request("POST", "/api/bans", {"discord_id": verified["discord_id"], "reason": "test"},
                                   headers=admin)
     assert status == 200 and body["ok"], body

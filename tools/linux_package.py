@@ -2,7 +2,7 @@
 """Stages the built game into an AppDir for the Linux packages.
 
 x86_64 stages the 32-bit game (build/linux layout: halo, libSDL3.so.0,
-SDL3-LICENSE.txt); aarch64 stages halo_host, halo_guest.elf and the SDL
+SDL3-LICENSE.txt); aarch64 stages halo_host, opence_guest.elf and the SDL
 libraries found beside them; armv7 (AppImage only) stages the 32-bit ARM halo
 and the SDL libraries found beside it.
 
@@ -46,7 +46,7 @@ APPRUN = {
     + 'exec "$HERE/usr/bin/halo" "$@"\n',
     "aarch64": APPRUN_HEAD
     + 'export LD_LIBRARY_PATH="$HERE/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-    + 'export HALO_GUEST_ELF="$HERE/usr/bin/halo_guest.elf"\n'
+    + 'export HALO_GUEST_ELF="$HERE/usr/bin/opence_guest.elf"\n'
     + 'exec "$HERE/usr/bin/halo_host" "$@"\n',
 }
 
@@ -71,7 +71,7 @@ def stage_appdir(arch, bin_dir, out):
     if arch == "x86_64":
         names = ["halo", "libSDL3.so.0", "SDL3-LICENSE.txt"]
     else:
-        names = ["halo"] if arch == "armv7" else ["halo_host", "halo_guest.elf"]
+        names = ["halo"] if arch == "armv7" else ["halo_host", "opence_guest.elf"]
         libs = sorted(p.name for p in bin_dir.glob("libSDL3.so*"))
         if not libs:
             raise SystemExit(f"missing input file: {bin_dir / 'libSDL3.so*'}")
@@ -128,7 +128,7 @@ LAUNCHER = {
     + 'export HALO_CONFIG_FILE="${HALO_CONFIG_FILE:-$HALO_DATA_ROOT/config.toml}"\n'
     + 'exec /app/bin/halo "$@"\n',
     "aarch64": LAUNCHER_HEAD
-    + 'export HALO_GUEST_ELF="${HALO_GUEST_ELF:-/app/bin/halo_guest.elf}"\n'
+    + 'export HALO_GUEST_ELF="${HALO_GUEST_ELF:-/app/bin/opence_guest.elf}"\n'
     + 'exec /app/bin/halo_host "$@"\n',
 }
 
@@ -139,7 +139,7 @@ def flatpak_binaries(arch, bin_dir):
     libs = sorted(p.name for p in Path(bin_dir).glob("libSDL3.so*"))
     if not libs:
         raise SystemExit(f"missing input file: {Path(bin_dir) / 'libSDL3.so*'}")
-    return ["halo_host", "halo_guest.elf"] + libs
+    return ["halo_host", "opence_guest.elf"] + libs
 
 
 def flatpak_manifest(arch, bin_dir):
@@ -155,7 +155,7 @@ def flatpak_manifest(arch, bin_dir):
     sources.append({"type": "file", "path": ICON.name, "dest-filename": APP_ID + ".png"})
     commands = [f"install -Dm755 {exe} /app/bin/{exe}"]
     if arch == "aarch64":
-        commands.append("install -Dm644 halo_guest.elf /app/bin/halo_guest.elf")
+        commands.append("install -Dm644 opence_guest.elf /app/bin/opence_guest.elf")
     for name in binaries:
         if name.startswith("libSDL3") or name == "SDL3-LICENSE.txt":
             commands.append(f"install -Dm644 {name} /app/lib/{name}")

@@ -20,15 +20,7 @@ linux_host_only = pytest.mark.skipif(not sys.platform.startswith("linux"),
 
 
 def test_strip_cplusplus_keeps_c_branches_only():
-    text = "\n".join([
-        "a",
-        "#ifdef __cplusplus", "cpp1", "#else", "c1", "#endif",
-        "#if FOO", "b", "#else", "c", "#endif",
-        "#ifndef __cplusplus", "c2", "#else", "cpp2", "#endif",
-        "#if defined(__cplusplus)", "cpp3", "#if X", "cpp4", "#endif", "#endif",
-        "#ifdef _WIN64", "win64", "#endif",
-        "end",
-    ])
+    text = "a\n#ifdef __cplusplus\ncpp1\n#else\nc1\n#endif\n#if FOO\nb\n#else\nc\n#endif\n#ifndef __cplusplus\nc2\n#else\ncpp2\n#endif\n#if defined(__cplusplus)\ncpp3\n#if X\ncpp4\n#endif\n#endif\n#ifdef _WIN64\nwin64\n#endif\nend"
     assert linux_msvc_semantics.strip_cplusplus(text).split() == ["a", "c1", "b", "c", "c2", "end"]
 
 
@@ -79,7 +71,7 @@ def test_xdk_headers_use_the_sdk_spellings():
     # each port gives the SDK's keywords and names its own meaning (its
     # prefix header), so none of one port's must be written into them
     for header in sorted(XDK_INCLUDE.glob("*.h")):
-        text = re.sub(r"/\*.*?\*/", "", header.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"/\*.*?\*/", "", header.read_text(encoding="utf-8"), flags=re.DOTALL)
         assert "__attribute__" not in text, header.name
         assert not re.findall(r"\bhalo_\w+", text), header.name
 
@@ -145,13 +137,51 @@ def test_link_check_rejects_undefined_weak_references(tmp_path):
 
     def check(*objects: Path) -> int:
         response = write(tmp_path / "objects.rsp", "\n".join(f"'{o}'" for o in objects))
-        return subprocess.run(
+        return subprocess.run(  # noqa: PLW1510
             [sys.executable, linux_link_check.__file__, str(response)], capture_output=True
         ).returncode
 
     # a file-local copy elsewhere does not satisfy the reference
     assert check(caller, local) == 1
     assert check(caller, local, provider) == 0
+
+
+@pytest.mark.skipif(shutil.which("clang") is None or shutil.which(linux_link_check.NM) is None,
+                    reason="clang and nm are needed to build test objects")
+def test_link_check_rejects_redundant_halo_linker_common_fallbacks(tmp_path):
+    def compile_object(name: str, text: str, *extra: str) -> Path:
+        source = write(tmp_path / f"{name}.c", text)
+        output = tmp_path / f"{name}.o"
+        subprocess.run(["clang", "-fcommon", *extra, "-c", "-o", str(output), str(source)], check=True)
+        return output
+
+    common = compile_object(
+        "halo_linker_common",
+        "__attribute__((weak, aligned(16))) unsigned char owned_global[4];\n"
+        "__attribute__((weak)) void owned_fn(void) {}\n"
+        "__attribute__((weak, aligned(16))) unsigned char missing_global[4];\n",
+        "-fprofile-generate",
+    )
+    user = compile_object(
+        "user",
+        "extern unsigned char missing_global[4]; int read_it(void) { return missing_global[0]; }\n",
+        "-fprofile-generate",
+    )
+    local = compile_object("local", "static int owned_global; int use_local(void) { return owned_global; }\n")
+    owner_data = compile_object("owner_data", "int owned_global;\n")
+    owner_fn = compile_object("owner_fn", "void owned_fn(void) {}\n")
+
+    def check(*objects: Path) -> subprocess.CompletedProcess:
+        response = write(tmp_path / "objects.rsp", "\n".join(f"'{o}'" for o in objects))
+        return subprocess.run(  # noqa: PLW1510
+            [sys.executable, linux_link_check.__file__, str(response)], capture_output=True, text=True
+        )
+
+    assert check(common, user, local).returncode == 0
+    bad_data = check(common, user, owner_data)
+    assert bad_data.returncode == 1 and "owned_global" in bad_data.stdout
+    bad_fn = check(common, user, owner_fn)
+    assert bad_fn.returncode == 1 and "owned_fn" in bad_fn.stdout
 
 
 # ---------- game sources
@@ -213,7 +243,7 @@ def test_menus_are_well_formed():
     when the game loads them, but the map's own names (paths with backslashes),
     which only the map has."""
     import json
-    import xml.etree.ElementTree as ElementTree
+    from xml.etree import ElementTree
 
     root = MENUS.parent.parent.parent
     tags = root / "port/linux/game/menu_tags.c"
@@ -310,13 +340,15 @@ def test_menu_settings_exist():
     root = MENUS.parent.parent.parent
     config = (root / "port/linux/src/port_config.c").read_text()
     functions = (root / "port/linux/game/menu_functions.c").read_text()
-    known = set(re.findall(r'^\t\{ "([a-z_]+\.[a-z_]+)", _config_', config, re.M))
+    known = set(re.findall(r'^\t\{ "([a-z_]+\.[a-z_]+)", _config_', config, re.MULTILINE))
     profile = set(re.findall(r'\{ "(profile\.[a-z_]+)", \d', functions))
     # (and the actions a row does on OK rather than a setting: DISCORD ACCOUNT's LINK, setting_write's)
     actions = set(re.findall(r'!strcmp\(name, "([a-z_]+\.action)"\)', functions))
+    groups = (root / "port/linux/game/lighting_menu.c").read_text()
+    group_names = set(re.findall(r'\{"(lighting\.[a-z_]+)", \{', groups))
     for path in (MENUS / "ce").glob("*.xml"):
         for setting in re.findall(r'setting="([^"]+)"', path.read_text()):
-            assert setting in known | profile | actions, f"{path.name}: {setting}"
+            assert setting in known | profile | actions | group_names, f"{path.name}: {setting}"
     controls = set(re.findall(r'"(controls\.[a-z_]+)"', (root / "port/linux/src/xinput_sdl.c").read_text()))
     assert controls == {name for name in known if name.startswith("controls.")}
     assert controls == set(re.findall(r'\{ "(controls\.[a-z_]+)", L"', functions))
@@ -357,7 +389,7 @@ def test_default_brokers_are_brokers_txt():
     listed = [line.split("#", 1)[0].strip()
               for line in (root / "port/assets/network/brokers.txt").read_text().splitlines()]
     default = re.search(r'^#define DEFAULT_BROKERS "([^"]*)"',
-                        (root / "port/linux/src/p2p_signal.c").read_text(), re.M).group(1)
+                        (root / "port/linux/src/p2p_signal.c").read_text(), re.MULTILINE).group(1)
     assert default.split(",") == [line for line in listed if line]
 
 
@@ -383,18 +415,19 @@ def test_p2p_signatures_and_listings(tmp_path):
             skip = False
         elif word in ("-MF", "-o", "-c"):
             skip = True
-        elif word == "-MMD" or word.startswith("-flto") or word.startswith("-fprofile-use"):
+        elif word == "-MMD" or word.startswith(("-flto", "-fprofile-use")):
             continue
         else:
             flags.append(word)
     program = tmp_path / "p2p_lobby_check"
-    built = subprocess.run(["clang", *flags, "-O1", "-no-pie", "-Wl,--unresolved-symbols=ignore-all", "-o",
-                            str(program), "tools/p2p_lobby_check.c", "port/linux/src/p2p_crypto.c",
+    built = subprocess.run(["clang", *flags, "-O1", "-no-pie", "-Wl,--unresolved-symbols=ignore-all", "-o",  # noqa: PLW1510
+                            str(program), "tools/p2p_lobby_check.c", "port/linux/src/sha256.c",
+                            "port/linux/src/p2p_crypto.c",
                             "port/linux/src/p2p_lobby.c", "port/third_party/monocypher/monocypher.c",
                             "port/third_party/monocypher/monocypher-ed25519.c"],
                            capture_output=True, text=True)
     assert built.returncode == 0, built.stderr[-4000:]
-    result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)
+    result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout
     assert "PASS" in result.stdout
 
@@ -457,14 +490,14 @@ def test_config_has_each_section_once(tmp_path):
     config = data / "config.toml"
 
     def run(*command):
-        result = subprocess.run([str(program), *command], capture_output=True, text=True,
+        result = subprocess.run([str(program), *command], capture_output=True, text=True,  # noqa: PLW1510
                                 env={**os.environ, "HALO_DATA_ROOT": str(data)})
         assert result.returncode == 0, result.stderr
         assert "using the defaults" not in result.stderr, result.stderr
         return result.stdout.strip(), result.stderr
 
     def sections():
-        return re.findall(r"^\[(\w+)\]$", config.read_text(), re.M)
+        return re.findall(r"^\[(\w+)\]$", config.read_text(), re.MULTILINE)
 
     # the defaults
     assert run("get", "display.first_person_legs")[0] == "false"
@@ -498,6 +531,7 @@ def test_system_link_bots_messages_are_the_games():
     import struct
     import time
     import types
+
     from tools import system_link_bots as bots
 
     root = Path(__file__).resolve().parents[1]
@@ -566,7 +600,7 @@ def test_retail_maps_need_no_corrections():
     structure bsps too, with no correction: the schemas (tag_schema_*.c)
     say what the game's own maps hold"""
     maps = _retail_maps()
-    result = subprocess.run([str(MAP_VALIDATE), "--strict", *map(str, maps)], capture_output=True, text=True,
+    result = subprocess.run([str(MAP_VALIDATE), "--strict", *map(str, maps)], capture_output=True, text=True,  # noqa: PLW1510
                             timeout=1800)
     assert result.returncode == 0, result.stdout[-6000:]
 
@@ -577,7 +611,7 @@ def test_tag_validator_survives_damaged_maps():
     when checked again"""
     maps = _retail_maps()
     chosen = [path for path in maps if path.stem in ("bloodgulch", "a10", "ui")] or maps[:1]
-    result = subprocess.run([str(MAP_VALIDATE), "--fuzz", "300", "--seed", "1", *map(str, chosen)],
+    result = subprocess.run([str(MAP_VALIDATE), "--fuzz", "300", "--seed", "1", *map(str, chosen)],  # noqa: PLW1510
                             capture_output=True, text=True, timeout=1800)
     assert result.returncode == 0, (result.stdout + result.stderr)[-6000:]
 
@@ -603,7 +637,7 @@ def test_custom_edition_maps_are_loaded_and_checked():
     validator, each of its structure bsps too: none is refused (a community
     map's own mistakes are corrected and logged)"""
     maps = _custom_edition_maps()
-    result = subprocess.run([str(MAP_VALIDATE), *map(str, maps)], capture_output=True, text=True, timeout=3600)
+    result = subprocess.run([str(MAP_VALIDATE), *map(str, maps)], capture_output=True, text=True, timeout=3600)  # noqa: PLW1510
     assert result.returncode == 0, result.stdout[-6000:]
     assert "refused" not in result.stdout, result.stdout[-6000:]
 
@@ -614,7 +648,7 @@ def test_custom_edition_loader_and_validator_survive_damaged_maps():
     map they let through is clean when checked again"""
     maps = _custom_edition_maps()
     chosen = [path for path in maps if path.stem.lower() in ("bloodgulch", "hugeass", "ui")] or maps[:2]
-    result = subprocess.run([str(MAP_VALIDATE), "--fuzz", "100", "--seed", "1", *map(str, chosen)],
+    result = subprocess.run([str(MAP_VALIDATE), "--fuzz", "100", "--seed", "1", *map(str, chosen)],  # noqa: PLW1510
                             capture_output=True, text=True, timeout=3600)
     assert result.returncode == 0, (result.stdout + result.stderr)[-6000:]
 
@@ -641,12 +675,12 @@ def riding_function(text, name):
 
 
 def riding_version_check(text):
-    assert re.search(r"#define HALO_PORT_NETWORK_VERSION 44\b", text["limits"])
+    assert re.search(r"#define HALO_PORT_NETWORK_VERSION 46\b", text["limits"])
 
 
 RIDING_CHECKS["version"] = riding_version_check
-RIDING_CONTROLS["version-lowered"] = ("limits", None, "#define HALO_PORT_NETWORK_VERSION 44",
-                                      "#define HALO_PORT_NETWORK_VERSION 43", "version")
+RIDING_CONTROLS["version-lowered"] = ("limits", None, "#define HALO_PORT_NETWORK_VERSION 46",
+                                      "#define HALO_PORT_NETWORK_VERSION 45", "version")
 
 RIDING_MCC_GUARD = "\tif (mcc_script_effects_host_movement())\n\t\treturn;\n"
 
@@ -691,8 +725,8 @@ RIDING_CONTROLS["start-not-called"] = ("server", "network_game_server_start_netw
                                        "\t\tnetwork_game_port_vehicle_riding_start(&server->game);\n", "", "switch")
 RIDING_CONTROLS["second-writer"] = ("director", "server_apply_game_settings",
                                     "\tnetwork_game_server_port_set_cooperative_dedicated(TRUE);\n",
-                                    "\tnetwork_game_server_port_set_cooperative_dedicated(TRUE);\n"
-                                    "\tSET_FLAG(server->game.cooperative_flags, _network_game_cooperative_vehicle_riding_bit, TRUE);\n",
+                                    ("\tnetwork_game_server_port_set_cooperative_dedicated(TRUE);\n"
+                                    "\tSET_FLAG(server->game.cooperative_flags, _network_game_cooperative_vehicle_riding_bit, TRUE);\n"),
                                     "switch")
 
 RIDING_ENTRY_CALL = "\tnetwork_game_port_vehicle_riding_entry(server_entry_riding_rule(entry));\n"
@@ -702,7 +736,7 @@ def riding_entry_check(text):
     apply = riding_function(text["director"], "server_apply_entry")
     assert apply.count(RIDING_ENTRY_CALL.strip()) == 1, "the entry rule is not set exactly once"
     before = apply.split(RIDING_ENTRY_CALL.strip())[0]
-    lines = [line for line in re.sub(r"/\*.*?\*/", "", before, flags=re.S).split("\n") if line.strip()]
+    lines = [line for line in re.sub(r"/\*.*?\*/", "", before, flags=re.DOTALL).split("\n") if line.strip()]
     assert lines[-1] == "\t}", lines[-1]
 
 

@@ -39,7 +39,7 @@ def run(cc):
     partitions = (ROOT / "source/structures/cluster_partitions.c").read_text()
     macro = common[common.index("#define HALO_COMMON"):common.index("HALO_COMMON(ai_globals")]
     fallbacks = "\n".join(re.findall(
-        r"^HALO_COMMON\((?:light_cluster_partition|light_data),[^\n]+", common, re.M))
+        r"^HALO_COMMON\((?:light_cluster_partition|light_data),[^\n]+", common, re.MULTILINE))
     header = (ROOT / "source/structures/cluster_partitions.h").as_posix()
     prefix = f'''
 /* Suppress header dependencies unrelated to the partition's layout. */
@@ -79,8 +79,8 @@ static void csmemset(void *destination, int value, unsigned long bytes) {
     while (bytes--) *out++ = (unsigned char)value;
 }
 '''
-    forget = function(partitions, 'cluster_partition_port_forget')
-    owner += forget
+    owner += function(partitions, 'cluster_partition_port_cluster_changed')
+    owner += function(partitions, 'cluster_partition_port_forget')
     owner += function(partitions, 'cluster_partition_new')
     owner += '''
 void initialize_partition(void) {
@@ -125,8 +125,8 @@ void _start(void) {
             for legacy in ((False, True) if windows and lto else (False,)):
                 fallback = fallbacks
                 if legacy:
-                    fallback = re.sub(r'^HALO_COMMON\(light_cluster_partition,[^\n]+\n?', '', fallback, flags=re.M)
-                    fallback = 'HALO_COMMON(light_cluster_partition, 12);\n' + fallback
+                    fallback = ('HALO_COMMON(light_cluster_partition, 12);\n'
+                                'HALO_COMMON(light_data, 4);\n')
                 (work / 'fallback.c').write_text(macro + fallback + '\n')
                 executable = work / ('probe.exe' if windows else 'probe')
                 abi = ['--target=i686-pc-windows-msvc'] if windows else ['-m32']
@@ -139,7 +139,7 @@ void _start(void) {
                 command += [str(work / name) for name in ('owner.c', 'caller.c', 'fallback.c')]
                 command += ['-o', str(executable)]
                 subprocess.run(command, check=True, timeout=60)
-                result = subprocess.run([str(executable)], timeout=10)
+                result = subprocess.run([str(executable)], timeout=10)  # noqa: PLW1510
                 expected = 71 if legacy else 0
                 assert result.returncode == expected, (command, result.returncode, expected)
                 print(f'PASS: {"COFF" if windows else "ELF"} {"full LTO" if lto else "ordinary"}: '

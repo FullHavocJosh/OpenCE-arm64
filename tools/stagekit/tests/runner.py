@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 STAGEKIT = ROOT / "tools/stagekit"
 BUILD = ROOT / "build/linux"
-GAME = Path(os.environ.get("HALO_GAME", ROOT / "dist/halo-linux-release/halo"))
+GAME = Path(os.environ.get("HALO_GAME", ROOT / "dist/halo-linux-release/opence"))
 # the scenarios (scenarios/<name>.c), each played as its test module (test_<name>.py) says
 SCENARIOS = sorted(path.stem for path in (STAGEKIT / "scenarios").glob("*.c"))
 # the game's ticks a second
@@ -49,7 +49,7 @@ def build(folder):
             skip = False
         elif word in ("-MF", "-o", "-c"):
             skip = True
-        elif word == "-MMD" or word.startswith("-flto") or word.startswith("-fprofile-use") or word.endswith(".c"):
+        elif word == "-MMD" or word.startswith(("-flto", "-fprofile-use")) or word.endswith(".c"):
             continue
         else:
             flags.append(word)
@@ -58,7 +58,7 @@ def build(folder):
     program = folder / "stagekit"
     # (the game's flags silence its warnings, -w; the tag schemas' calls into the game are left unresolved, and
     # anything of StageKit's own unresolved fails the build, rather than calling nothing when it runs)
-    linked = subprocess.run([os.environ.get("CC", "clang"), *flags, "-O1", "-no-pie", *map(str, sources),
+    linked = subprocess.run([os.environ.get("CC", "clang"), *flags, "-O1", "-no-pie", *map(str, sources),  # noqa: PLW1510
                              "-Wl,--warn-unresolved-symbols", "-lm", "-o", str(program)], cwd=ROOT,
                             capture_output=True, text=True)
     own = [line for line in linked.stderr.splitlines() if "undefined reference" in line and str(STAGEKIT) in line]
@@ -69,7 +69,7 @@ def build(folder):
 
 def run_tool(*command):
     """a tool's output; one that fails raises with what it said"""
-    result = subprocess.run([str(word) for word in command], capture_output=True, text=True)
+    result = subprocess.run([str(word) for word in command], capture_output=True, text=True)  # noqa: PLW1510
     if result.returncode:
         raise RuntimeError(f"{' '.join(map(str, command))} failed ({result.returncode}):\n"
                            f"{result.stdout}{result.stderr}")
@@ -161,8 +161,11 @@ def launch(machine, input, address, broadcast, test, init="", **environment):
         # (the game, and the libraries it finds beside it, in machine's own folder: a desktop build keeps its
         # config.toml beside the executable, so each machine has its own settings; copied when they are on
         # another file system, as on CI)
-        for source in [GAME, *GAME.parent.glob("lib*.so*")]:
-            target = machine / ("halo" if source == GAME else source.name)
+        files = [GAME, *GAME.parent.glob("lib*.so*")]
+        if GAME.name == "halo" and GAME.with_name("opence").is_file():
+            files.append(GAME.with_name("opence"))
+        for source in files:
+            target = machine / source.name
             target.unlink(missing_ok=True)
             try:
                 os.link(source, target)
@@ -170,7 +173,7 @@ def launch(machine, input, address, broadcast, test, init="", **environment):
                 shutil.copy(source, target)
         for attempt in range(LAUNCH_TRIES):
             try:
-                return subprocess.Popen([str(machine / "halo")], cwd=machine, env=environment, stdout=log,
+                return subprocess.Popen([str(machine / GAME.name)], cwd=machine, env=environment, stdout=log,
                                         stderr=subprocess.STDOUT)
             except OSError as error:
                 if error.errno != errno.ETXTBSY or attempt == LAUNCH_TRIES - 1:
@@ -184,8 +187,8 @@ SLICE = re.compile(r"network test: cues from tick (\d+)")
 
 def cue_settings(cues, players):
     """debug.network_test_cues: the game runs each (second, console line) at its tick of the slice"""
-    return dict(HALO_NETWORK_TEST_CUES="|".join(f"{second} {line}" for second, line in sorted(cues)),
-                HALO_NETWORK_TEST_CUE_PLAYERS=str(players))
+    return {"HALO_NETWORK_TEST_CUES": "|".join(f"{second} {line}" for second, line in sorted(cues)),
+                "HALO_NETWORK_TEST_CUE_PLAYERS": str(players)}
 
 
 def play_slice(log_path, seconds, games):

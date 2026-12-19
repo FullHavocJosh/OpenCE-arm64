@@ -1,14 +1,14 @@
 """Share only the referenced MCC metadata, using the real readers and decoder."""
 import json
 import os
-from pathlib import Path
 import random
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-from mcc_test_support import png
+from mcc_test_support import chunk, png
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "port/linux/src"
@@ -93,11 +93,11 @@ def metadata_tool(tmp_path_factory):
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
     exe = work / ("metadata.exe" if windows else "metadata")
     files = ROOT / "port/windows/src/win32_files.c" if windows else SRC / "posix_files.c"
-    sources = [work / "driver.c", SRC / "mcc_share_metadata.c", SRC / "mcc_preview_image.c",
+    sources = [work / "driver.c", SRC / "mcc_share_metadata.c", SRC / "mcc_preview_image.c", SRC / "png_decode.c",
                SRC / "mcc_menu_metadata.c", SRC / "posix_mcc_preview.c", SRC / "mcc_manifest.c",
                SRC / "server_json.c", SRC / "steam_workshop.c",
-               ROOT / "port/linux/game/mcc_sha256.c", files, *sorted(ZLIB.glob("*.c"))]
-    result = subprocess.run([compiler, *flags, "-std=gnu11", "-DZ_PREFIX", "-I", str(SRC), "-I", str(ZLIB),
+               SRC / "sha256.c", files, *sorted(ZLIB.glob("*.c"))]
+    result = subprocess.run([compiler, *flags, "-std=gnu11", "-DZ_PREFIX", "-I", str(SRC), "-I", str(ZLIB),  # noqa: PLW1510
                              *map(str, sources), "-o", str(exe)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     yield exe
@@ -106,7 +106,7 @@ def metadata_tool(tmp_path_factory):
 
 
 def run(tool, operation, root, campaign, level="first", entries=()):
-    result = subprocess.run([str(tool), operation, str(root), str(int(campaign)), level,
+    result = subprocess.run([str(tool), operation, str(root), str(int(campaign)), level,  # noqa: PLW1510
                              *(f"{kind} {size} {name}" for kind, size, name in entries)],
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr
@@ -164,6 +164,14 @@ def test_only_referenced_files(metadata_tool, tmp_path, campaign):
     assert validate(metadata_tool, tmp_path, entries, campaign) == (1, [1] * len(entries))
     for addition in [(1, 2, "arbitrary.json"), (2, 3, "assets/unrelated.png"), (1, 2, "../outside.json")]:
         assert validate(metadata_tool, tmp_path, [*entries, addition], campaign)[0] == 0
+
+
+def test_indexed_previews_stay_local(metadata_tool, tmp_path):
+    package(tmp_path)
+    data, _ = png(channels=1, extra=chunk(b"PLTE", bytes(768)))
+    (tmp_path / "assets/first.png").write_bytes(data)
+    ok, entries = plan(metadata_tool, tmp_path)
+    assert ok and (2, 0, "assets/first.png") in entries
 
 
 def test_required_metadata_and_optional_picture(metadata_tool, tmp_path):
@@ -335,7 +343,7 @@ def test_metadata_junction_escape(metadata_tool, tmp_path):
     assert external.resolve().is_relative_to(tmp_path.resolve())
     assert (root / "meta").resolve().is_relative_to(tmp_path.resolve())
     (root / "meta").rename(external)
-    result = subprocess.run(["cmd", "/c", "mklink", "/J", str(root / "meta"), str(external)],
+    result = subprocess.run(["cmd", "/c", "mklink", "/J", str(root / "meta"), str(external)],  # noqa: PLW1510
                             capture_output=True, text=True)
     if result.returncode:
         pytest.skip("This host does not permit directory junctions: " + result.stderr)
@@ -405,7 +413,7 @@ def test_unsupported_campaign_kind_stays_refused(metadata_tool, tmp_path, kind):
     assert run(metadata_tool, "manifest", root, True)[0] == "-1 0"
     assert run(metadata_tool, "menu", root, True) == ["1 1", "first"]
     assert plan(metadata_tool, root, True)[0] == 0
-    result = subprocess.run([str(metadata_tool), "scan", str(tmp_path), "1", "first"],
+    result = subprocess.run([str(metadata_tool), "scan", str(tmp_path), "1", "first"],  # noqa: PLW1510
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0 and result.stdout.splitlines() == ["0"]
     assert "111" in result.stderr and "Unsupported campaign mission kind" in result.stderr

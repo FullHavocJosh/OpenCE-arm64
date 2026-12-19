@@ -9,16 +9,27 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run, structure  # noqa: E402
+from harness import (
+    CHECK_FAILED,
+    build_with_mutex,
+    constant,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 CASES = ["fills", "room", "fewer", "even", "against", "follows-players", "never-network", "slayer-only",
-         "not-once-started", "no-player-no-bots", "names-and-machines"]
+         "not-once-started", "no-player-no-bots", "names-and-machines", "population", "high-machine"]
 GAME_MANAGER_FUNCTIONS = ("network_game_invalidate_player", "network_player_is_valid", "network_game_player_is_valid",
                           "network_game_add_player", "network_game_remove_player")
 
 # a fault in network_game_server_port_bots, and the case that must catch it
 NEGATIVE_CONTROLS = {
     "bots-in-network-games": (("network_game_is_splitscreen_local() && ", ""), "never-network"),
+    "high-machine-is-bot": (("server->bot_players[slot] && ", ""), "high-machine"),
     "bots-in-any-gametype": ((" && server->game.variant.game_engine_index == game_engine_slayer", ""), "slayer-only"),
     "bots-once-started": (("server->state != _network_game_server_state_pregame || server->sent_start_game_message",
                            "server->state != _network_game_server_state_pregame"), "not-once-started"),
@@ -43,14 +54,14 @@ def generated(fault=None):
     config += f"#define MAXIMUM_LOCAL_PLAYERS {constant(read('source/game/players.h'), 'MAXIMUM_LOCAL_PLAYERS')}\n"
     config += f"#define NUMBER_OF_MULTIPLAYER_TEAMS {constant(server, 'NUMBER_OF_MULTIPLAYER_TEAMS')}\n"
     config += f"#define BOTS_MAXIMUM {constant(bots_header, 'BOTS_MAXIMUM')}\n"
-    match = re.search(r"^#define BOTS_FIRST_MACHINE .*$", bots_header, re.M)
+    match = re.search(r"^#define BOTS_FIRST_MACHINE .*$", bots_header, re.MULTILINE)
     assert match, "BOTS_FIRST_MACHINE not found in bots.h"
     config += match.group(0) + "\n"
     config += enum_with(bots_header, "_bots_teams_against") + "\n"
     config += enum_with(server, "_network_game_server_state_pregame") + "\n"
     config += enum_with(read("source/game/game_engine.h"), "game_engine_slayer") + "\n"
     config += structure(read("source/game/players.h"), "network_player") + "\n"
-    code = ""
+    code = function(server, "network_game_server_player_presence") + "\n"
     for name in GAME_MANAGER_FUNCTIONS:
         code += function(manager, name) + "\n"
     for name in ("bots_machine_is_bot", "bots_network_player"):
@@ -58,18 +69,19 @@ def generated(fault=None):
     lobby = function(server, "network_game_server_port_bots")
     if fault:
         lobby = mutated(lobby, *fault)
-    code += lobby + "\n"
+    code += lobby + "\n" + function(read("port/linux/src/p2p.c"), "p2p_set_game_player_counts") + "\n"
+    code += function(server, "network_game_server_report_population") + "\n"
     return (("config.inc", config), ("under_test.inc", code))
 
 
 @pytest.mark.parametrize("case", CASES)
 def test_case(case):
-    status, output = run(build("bots_lobby", generated()), case)
+    status, output = run(build_with_mutex("bots_lobby", generated()), case)
     assert status == 0, output
 
 
 @pytest.mark.parametrize("control", NEGATIVE_CONTROLS)
 def test_negative_control(control):
     fault, case = NEGATIVE_CONTROLS[control]
-    status, output = run(build("bots_lobby", generated(fault)), case)
+    status, _output = run(build_with_mutex("bots_lobby", generated(fault)), case)
     assert status == CHECK_FAILED, f"the bots' lobby with a fault ({control}) passed '{case}': the test cannot see it"
