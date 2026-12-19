@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   check:
+    # (upstream's release naming rule; this fork's PRs are not releases)
+    if: github.repository == 'OpenCommunityEdition/OpenCE'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
