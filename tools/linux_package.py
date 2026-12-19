@@ -38,12 +38,12 @@ APPRUN_STATE = (
     'mkdir -p "$HALO_DATA_ROOT"\n'
 )
 APPRUN = {
-    "x86_64": APPRUN_HEAD + APPRUN_STATE + 'exec "$HERE/usr/bin/halo" "$@"\n',
+    "x86_64": APPRUN_HEAD + APPRUN_STATE + 'exec "$HERE/usr/bin/opence" "$@"\n',
     # (the armv7 executable has no search path of its own, unlike the x86_64 portable build's: its SDL3 is
     # found beside it only through this)
     "armv7": APPRUN_HEAD + APPRUN_STATE
     + 'export LD_LIBRARY_PATH="$HERE/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-    + 'exec "$HERE/usr/bin/halo" "$@"\n',
+    + 'exec "$HERE/usr/bin/opence" "$@"\n',
     "aarch64": APPRUN_HEAD
     + 'export LD_LIBRARY_PATH="$HERE/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
     + 'export HALO_GUEST_ELF="$HERE/usr/bin/opence_guest.elf"\n'
@@ -69,9 +69,9 @@ def stage_appdir(arch, bin_dir, out):
     out = Path(out)
     dest = out / "usr" / "bin"
     if arch == "x86_64":
-        names = ["halo", "libSDL3.so.0", "SDL3-LICENSE.txt"]
+        names = ["opence", "libSDL3.so.0", "SDL3-LICENSE.txt"]
     else:
-        names = ["halo"] if arch == "armv7" else ["halo_host", "opence_guest.elf"]
+        names = ["opence"] if arch == "armv7" else ["halo_host", "opence_guest.elf"]
         libs = sorted(p.name for p in bin_dir.glob("libSDL3.so*"))
         if not libs:
             raise SystemExit(f"missing input file: {bin_dir / 'libSDL3.so*'}")
@@ -80,7 +80,7 @@ def stage_appdir(arch, bin_dir, out):
             names.append("SDL3-LICENSE.txt")
     for name in names:
         copy(bin_dir / name, dest / name)
-    for name in ("halo", "halo_host"):
+    for name in ("opence", "halo_host"):
         if (dest / name).exists():
             (dest / name).chmod(0o755)
 
@@ -135,7 +135,7 @@ LAUNCHER = {
 
 def flatpak_binaries(arch, bin_dir):
     if arch == "x86_64":
-        return ["halo", "libSDL3.so.0", "SDL3-LICENSE.txt"]
+        return ["opence", "libSDL3.so.0", "SDL3-LICENSE.txt"]
     libs = sorted(p.name for p in Path(bin_dir).glob("libSDL3.so*"))
     if not libs:
         raise SystemExit(f"missing input file: {Path(bin_dir) / 'libSDL3.so*'}")
@@ -147,13 +147,14 @@ def flatpak_manifest(arch, bin_dir):
     if arch not in FLATPAK_ARCH:
         raise SystemExit(f"unknown architecture: {arch}")
     binaries = flatpak_binaries(arch, bin_dir)
-    exe = "halo" if arch == "x86_64" else "halo_host"
+    exe = "opence" if arch == "x86_64" else "halo_host"
     launcher = LAUNCHER[arch]
     sources = [{"type": "file", "path": name} for name in binaries]
     sources.append({"type": "file", "path": DESKTOP.name, "dest-filename": APP_ID + ".desktop"})
     sources.append({"type": "file", "path": METAINFO.name})
     sources.append({"type": "file", "path": ICON.name, "dest-filename": APP_ID + ".png"})
-    commands = [f"install -Dm755 {exe} /app/bin/{exe}"]
+    # (x86_64's `opence` installs as /app/bin/halo: /app/bin/opence is the launcher script below)
+    commands = [f"install -Dm755 {exe} /app/bin/{'halo' if exe == 'opence' else exe}"]
     if arch == "aarch64":
         commands.append("install -Dm644 opence_guest.elf /app/bin/opence_guest.elf")
     for name in binaries:

@@ -28,6 +28,8 @@ from typing import Any
 from . import talking_timer_pack
 from .embed_assets import hud_configure_inputs
 from .guest_build import (
+    DYNAMIC_LIGHTING_GAME_SOURCES,  # noqa: F401 (tools/test_android_dynamic_lighting.py reads them here)
+    DYNAMIC_LIGHTING_PLATFORM_SOURCES,  # noqa: F401
     MBEDTLS_DIR,
     MUSL_VERSION,
     GuestTarget,

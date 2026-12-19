@@ -339,7 +339,7 @@ jobs:
       - name: Start the game
         run: |
           LD_LIBRARY_PATH=/usr/lib/arm-linux-gnueabihf python3 tools/ci_smoke.py --seconds 180 -- \
-            qemu-arm-static -L "$RUNNER_TEMP/armhf" "$PWD/build/linux-armv7/halo"
+            qemu-arm-static -L "$RUNNER_TEMP/armhf" "$PWD/build/linux-armv7/opence"
 
       # The rounding mode and exception flags the game sets and reads
       # (msvc_crt.c), checked on the VFP unit as qemu-user emulates it: the

@@ -35,7 +35,7 @@ def test_android_build_excludes_feature_modules(monkeypatch, tmp_path):
             assert (ROOT / source).is_file()
             assert source not in android, source
             assert source in web, source
-    stub = 'port/android/guest/dynamic_lighting_disabled.c'
+    stub = 'port/guest/dynamic_lighting_disabled.c'
     assert stub in android and stub not in web
     # Stock lighting, surface animation and network policy are still compiled.
     for source in ['source/objects/object_lights.c', 'port/linux/game/overshield_effect.c',
@@ -61,7 +61,7 @@ typedef struct { float red, green, blue; } real_rgb_color;
     # are deliberately no config, network, allocation, collision or GL stubs:
     # an accidental dependency on those services must fail the link.
     source = tmp_path / 'check.c'
-    production = (ROOT / 'port/android/guest/dynamic_lighting_disabled.c').read_text()
+    production = (ROOT / 'port/guest/dynamic_lighting_disabled.c').read_text()
     source.write_text(production + r'''
 #include <string.h>
 static int resets;

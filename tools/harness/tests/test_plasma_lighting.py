@@ -72,5 +72,5 @@ def test_placement_reconnect_integration():
     assert reconnect.index('light_get_attachment_pose(light_index, light, &light->position,') < reconnect.index('light_compute_bounding_sphere(')
     submit = function(lights, 'lights_preprocess_scene')
     assert 'light_get_attachment_pose(scene_light_handle, light, &light_parameters.position,' in submit
-    stub = function(read('port/android/guest/dynamic_lighting_disabled.c'), 'plasma_lighting_attachment_position')
+    stub = function(read('port/guest/dynamic_lighting_disabled.c'), 'plasma_lighting_attachment_position')
     assert stub[stub.index('{') + 1:stub.rindex('}')].strip() == ''

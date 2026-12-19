@@ -252,7 +252,7 @@ int main(void) {
     lights = (ROOT / "source/objects/object_lights.c").read_text()
     for name in ("lights_initialize_for_new_map", "lights_dispose_from_old_map", "lights_dispose"):
         assert "shield_glow_reset();" in function(lights, name)
-    for renderer in ("port/linux/game/shield_glow.c", "port/android/guest/dynamic_lighting_disabled.c"):
+    for renderer in ("port/linux/game/shield_glow.c", "port/guest/dynamic_lighting_disabled.c"):
         assert "overshield_effect_reset();" in function((ROOT / renderer).read_text(), "shield_glow_reset")
 
 
