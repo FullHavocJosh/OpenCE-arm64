@@ -20,9 +20,9 @@ from (the player's own; nothing is shipped). `mp_map_grafix`: the Xbox's has the
 These frames are drawn from a frame of the Xbox map's bitmap of the same name, whose other frames differ:
 the same picture, or for the profile settings the Xbox's picture for the same thing.
 
-| The PC version's frame                                                                    | The Xbox's frame                                                                              |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shell/main_menu/multiplayer_type_select/mp_options__2.png`                               | `ui\shell\main_menu\multiplayer_type_select\mp_options` frame 3                               |
+| The PC version's frame | The Xbox's frame |
+| --- | --- |
+| `shell/main_menu/multiplayer_type_select/mp_options__2.png` | `ui\shell\main_menu\multiplayer_type_select\mp_options` frame 3 |
 | `shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__2.png` | `ui\shell\main_menu\settings_select\multiplayer_setup\playlist_edit\gametype_options` frame 2 |
 | `shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__5.png` | `ui\shell\main_menu\settings_select\multiplayer_setup\playlist_edit\gametype_options` frame 4 |
 | `shell/main_menu/settings_select/player_setup/player_profile_edit/profile_options__0.png` | `ui\shell\main_menu\settings_select\player_setup\player_profile_edit\profile_options` frame 0 |
@@ -32,8 +32,8 @@ the same picture, or for the profile settings the Xbox's picture for the same th
 These frames are added after a bitmap's, drawn scaled from the Xbox map's (the profile settings'
 picture of Gamepad Setup: the Xbox's Controller Setup's pictures of the button settings).
 
-| Our bitmap                                                                   | The Xbox's frame                                                                                                |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Our bitmap | The Xbox's frame |
+| --- | --- |
 | `main_menu/settings_select/player_setup/player_profile_edit/profile_options` | `ui\shell\main_menu\settings_select\player_setup\player_profile_edit\controller_edit\config_controller` frame 4 |
 | `main_menu/settings_select/player_setup/player_profile_edit/profile_options` | `ui\shell\main_menu\settings_select\player_setup\player_profile_edit\controller_edit\config_controller` frame 5 |
 | `main_menu/settings_select/player_setup/player_profile_edit/profile_options` | `ui\shell\main_menu\settings_select\player_setup\player_profile_edit\controller_edit\config_controller` frame 6 |
@@ -45,10 +45,10 @@ picture of Gamepad Setup: the Xbox's Controller Setup's pictures of the button s
 The Xbox's map has none of these (or other pictures under the name), so each frame is a placeholder
 until it is redrawn.
 
-| File                                                                                         | Size    | The PC version's picture                                                                  |
-| -------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `ce/shell/main_menu/multiplayer_type_select/mp_options__0.png`                               | 512x256 | `shell/main_menu/multiplayer_type_select/mp_options__0.png`                               |
-| `ce/shell/main_menu/multiplayer_type_select/mp_options__1.png`                               | 512x256 | `shell/main_menu/multiplayer_type_select/mp_options__1.png`                               |
+| File | Size | The PC version's picture |
+| --- | --- | --- |
+| `ce/shell/main_menu/multiplayer_type_select/mp_options__0.png` | 512x256 | `shell/main_menu/multiplayer_type_select/mp_options__0.png` |
+| `ce/shell/main_menu/multiplayer_type_select/mp_options__1.png` | 512x256 | `shell/main_menu/multiplayer_type_select/mp_options__1.png` |
 | `ce/shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__0.png` | 512x256 | `shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__0.png` |
 | `ce/shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__3.png` | 512x256 | `shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__3.png` |
 | `ce/shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__4.png` | 512x256 | `shell/main_menu/settings_select/multiplayer_setup/playlist_edit/gametype_options__4.png` |

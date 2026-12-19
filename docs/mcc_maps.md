@@ -458,12 +458,12 @@ panels and selection highlights; the default pause route does not open the
 map's embedded pause or Settings widgets. Loaded font tags are referenced
 without changing their contents.
 
-| Context                                  | Available actions                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Local campaign                           | Resume Game, Settings, Revert to Saved, Restart Level, Save and Quit.                                        |
-| Cooperative host and client              | The campaign actions plus Friendly Fire On/Off. Clients cannot perform host-only checkpoint/restart actions. |
-| Local multiplayer and multiplayer client | Resume Game, Settings and Leave Game.                                                                        |
-| Multiplayer host                         | Resume Game, Settings, End Game and Leave Game.                                                              |
+| Context | Available actions |
+| --- | --- |
+| Local campaign | Resume Game, Settings, Revert to Saved, Restart Level, Save and Quit. |
+| Cooperative host and client | The campaign actions plus Friendly Fire On/Off. Clients cannot perform host-only checkpoint/restart actions. |
+| Local multiplayer and multiplayer client | Resume Game, Settings and Leave Game. |
+| Multiplayer host | Resume Game, Settings, End Game and Leave Game. |
 
 The full-screen menus match the Xbox layouts and content, including the
 port's Settings and co-op Friendly Fire additions. The extra MCC Choose Team
@@ -601,38 +601,38 @@ Existing Custom Edition support has its own catalog, cache reader,
 conversion, resource and behavior modules. Those modules and their state
 are not an MCC implementation dependency. The independent components are:
 
-| Component                                                                                     | Responsibility                                                                                                                           |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `port/linux/game/mcc_package.c`                                                               | Validated package paths and explicit resource overrides.                                                                                 |
-| `port/linux/game/mcc_maps.c`                                                                  | Catalog, display identities, names and descriptions.                                                                                     |
-| `port/linux/game/mcc_cache_format.c`                                                          | Portable little-endian version-13 reader and file-range audit.                                                                           |
-| `port/linux/game/mcc_cache.c`                                                                 | MCC path admission, read-only file lifetime, conversion and streaming dispatch.                                                          |
-| `port/linux/game/mcc_identity.c` and `mcc_precache.c` (with shared `port/linux/src/sha256.c`) | SHA-256 session content checks, local package resolution and metadata-based readiness caching.                                           |
-| `port/linux/game/mcc_main.c`                                                                  | MCC load-failure recovery through the native main-menu lifecycle.                                                                        |
-| `port/linux/game/mcc_ui.c` and `mcc_ui_network.inl`                                           | MCC in-map widget actions, settings routing, checkpoint/quit behavior and synchronized network restarts.                                 |
-| `port/linux/game/mcc_pause.c` and `mcc_pause_runtime.c`                                       | Generated stock-style pause layouts, objective display, independent UI art and atomic publication/lifetime of the appended tags.         |
-| `port/linux/game/mcc_ui_teams.c`                                                              | Authenticated team-only requests during MCC multiplayer rounds, with host balance checks and normal respawn replication.                 |
-| `port/linux/src/mcc_memory.c`                                                                 | Separate 64 MiB linked tag window; never replaces an existing allocation.                                                                |
-| `port/linux/game/mcc_geometry.c`                                                              | New model descriptors, model vertex/index conversion, external BSP vertex streams and node palettes.                                     |
-| `port/linux/game/mcc_audio.c`                                                                 | MCC sound decoding, resampling and Xbox ADPCM encoding into an MCC virtual stream.                                                       |
-| `port/linux/game/mcc_resources.c`                                                             | MCC-only resource selection, dependency fingerprints, indexed reads and file lifetime.                                                   |
-| `port/linux/game/mcc_vorbis.c`                                                                | Shared `stb_vorbis` compilation unit (serving CE, mods and MCC), plus MCC bounded Ogg validation and empty residue vector compatibility. |
-| `port/linux/game/mcc_bitmaps.c`                                                               | MCC pixel layout, BC7 decoding and shader/HUD channel normalization into an MCC virtual stream.                                          |
-| `port/linux/game/mcc_texture_cache.c` and `port/linux/src/mcc_texture_bridge.c`               | Direct bindings of checked MCC pixel allocations and lazy GPU textures, independent of the Xbox/CE staging cache.                        |
-| `port/linux/game/mcc_tags.c`                                                                  | MCC metadata, shader-type, HUD placement and widget normalization.                                                                       |
-| `port/linux/game/mcc_hud.c`                                                                   | MCC bitmap/placement scaling, including nested weapon and grenade HUD items.                                                             |
-| `port/linux/game/mcc_hud_draw.c`                                                              | MCC canvas, glyph geometry and text advances; neutral dispatch for Xbox/CE.                                                              |
-| `port/linux/game/mcc_terminal.c`                                                              | MCC terminal-only font scaling; preserves the map's HUD fonts and all legacy rendering.                                                  |
-| `port/linux/game/mcc_scripts.c`                                                               | Name-based MCC function/global linking and supported MCC native functions.                                                               |
-| `port/linux/game/mcc_campaign.c`                                                              | Local-player/authority queries, gravity, campaign markers and scoped global permissions.                                                 |
-| `port/linux/game/mcc_syntax.c`                                                                | MCC's 32,767-slot syntax validation and traversal workspace.                                                                             |
-| `port/linux/game/mcc_script_parameters.c`, `mcc_script_runtime.inl`, `mcc_script_threads.inl` | MCC parameter metadata/scopes and bounded, checkpointed interpreter stacks.                                                              |
-| `port/linux/game/mcc_objects.c`                                                               | MCC multiplayer vehicle placement masks.                                                                                                 |
-| `port/linux/game/mcc_grenades.c`                                                              | MCC slots 2/3, salted unit inventories, pickup/throw/drop behavior and HUD.                                                              |
-| `port/linux/game/mcc_player.c`                                                                | MCC grenade selection/action checks and starting-profile counts.                                                                         |
-| `port/linux/game/mcc_network.c`                                                               | MCC host inventory and campaign-state messages over the existing distributed transport.                                                  |
-| `port/linux/game/mcc_checkpoint.c`                                                            | MCC inventory/campaign snapshot inside proven-unused CPU save memory.                                                                    |
-| `port/linux/game/mcc_tag_validate.c`                                                          | Independent range/ownership state while applying stock tag schemas and their validators.                                                 |
+| Component | Responsibility |
+| --- | --- |
+| `port/linux/game/mcc_package.c` | Validated package paths and explicit resource overrides. |
+| `port/linux/game/mcc_maps.c` | Catalog, display identities, names and descriptions. |
+| `port/linux/game/mcc_cache_format.c` | Portable little-endian version-13 reader and file-range audit. |
+| `port/linux/game/mcc_cache.c` | MCC path admission, read-only file lifetime, conversion and streaming dispatch. |
+| `port/linux/game/mcc_identity.c` and `mcc_precache.c` (with shared `port/linux/src/sha256.c`) | SHA-256 session content checks, local package resolution and metadata-based readiness caching. |
+| `port/linux/game/mcc_main.c` | MCC load-failure recovery through the native main-menu lifecycle. |
+| `port/linux/game/mcc_ui.c` and `mcc_ui_network.inl` | MCC in-map widget actions, settings routing, checkpoint/quit behavior and synchronized network restarts. |
+| `port/linux/game/mcc_pause.c` and `mcc_pause_runtime.c` | Generated stock-style pause layouts, objective display, independent UI art and atomic publication/lifetime of the appended tags. |
+| `port/linux/game/mcc_ui_teams.c` | Authenticated team-only requests during MCC multiplayer rounds, with host balance checks and normal respawn replication. |
+| `port/linux/src/mcc_memory.c` | Separate 64 MiB linked tag window; never replaces an existing allocation. |
+| `port/linux/game/mcc_geometry.c` | New model descriptors, model vertex/index conversion, external BSP vertex streams and node palettes. |
+| `port/linux/game/mcc_audio.c` | MCC sound decoding, resampling and Xbox ADPCM encoding into an MCC virtual stream. |
+| `port/linux/game/mcc_resources.c` | MCC-only resource selection, dependency fingerprints, indexed reads and file lifetime. |
+| `port/linux/game/mcc_vorbis.c` | Shared `stb_vorbis` compilation unit (serving CE, mods and MCC), plus MCC bounded Ogg validation and empty residue vector compatibility. |
+| `port/linux/game/mcc_bitmaps.c` | MCC pixel layout, BC7 decoding and shader/HUD channel normalization into an MCC virtual stream. |
+| `port/linux/game/mcc_texture_cache.c` and `port/linux/src/mcc_texture_bridge.c` | Direct bindings of checked MCC pixel allocations and lazy GPU textures, independent of the Xbox/CE staging cache. |
+| `port/linux/game/mcc_tags.c` | MCC metadata, shader-type, HUD placement and widget normalization. |
+| `port/linux/game/mcc_hud.c` | MCC bitmap/placement scaling, including nested weapon and grenade HUD items. |
+| `port/linux/game/mcc_hud_draw.c` | MCC canvas, glyph geometry and text advances; neutral dispatch for Xbox/CE. |
+| `port/linux/game/mcc_terminal.c` | MCC terminal-only font scaling; preserves the map's HUD fonts and all legacy rendering. |
+| `port/linux/game/mcc_scripts.c` | Name-based MCC function/global linking and supported MCC native functions. |
+| `port/linux/game/mcc_campaign.c` | Local-player/authority queries, gravity, campaign markers and scoped global permissions. |
+| `port/linux/game/mcc_syntax.c` | MCC's 32,767-slot syntax validation and traversal workspace. |
+| `port/linux/game/mcc_script_parameters.c`, `mcc_script_runtime.inl`, `mcc_script_threads.inl` | MCC parameter metadata/scopes and bounded, checkpointed interpreter stacks. |
+| `port/linux/game/mcc_objects.c` | MCC multiplayer vehicle placement masks. |
+| `port/linux/game/mcc_grenades.c` | MCC slots 2/3, salted unit inventories, pickup/throw/drop behavior and HUD. |
+| `port/linux/game/mcc_player.c` | MCC grenade selection/action checks and starting-profile counts. |
+| `port/linux/game/mcc_network.c` | MCC host inventory and campaign-state messages over the existing distributed transport. |
+| `port/linux/game/mcc_checkpoint.c` | MCC inventory/campaign snapshot inside proven-unused CPU save memory. |
+| `port/linux/game/mcc_tag_validate.c` | Independent range/ownership state while applying stock tag schemas and their validators. |
 
 Shared engine entry points have additive MCC dispatch for an MCC-namespaced
 level or active MCC state. They route cache lifetime, raw resources, BSPs,
@@ -1170,18 +1170,18 @@ decoded texture storage to exceed the former single 512 MiB offset range.
 The supplied `MercuryRising/halo1/maps/a10.map` was inspected without adding
 its proprietary contents to the repository. Its observed inventory is:
 
-| Field                                           | Observed value                      |
-| ----------------------------------------------- | ----------------------------------- |
-| File size                                       | 407,040,369 bytes                   |
-| Internal name / build                           | `mercury_falling` / `01.06.66.HELL` |
-| Version / scenario type / flags                 | 13 / 0 (singleplayer) / `0x0007`    |
-| Tag base / bytes / count                        | `0x50000000` / `0x012D661C` / 4,575 |
-| Models / model parts                            | 153 / 842                           |
-| BSPs / BSP materials                            | 1 / 263                             |
-| Bitmap records / BC7 records                    | 1,122 / 38                          |
-| Sound permutations                              | 6,629, all embedded                 |
-| Scripts / globals / parameterized scripts       | 54 / 12 / 0                         |
-| Reserved syntax slots / active high-water count | 32,767 / 2,697                      |
+| Field | Observed value |
+| --- | --- |
+| File size | 407,040,369 bytes |
+| Internal name / build | `mercury_falling` / `01.06.66.HELL` |
+| Version / scenario type / flags | 13 / 0 (singleplayer) / `0x0007` |
+| Tag base / bytes / count | `0x50000000` / `0x012D661C` / 4,575 |
+| Models / model parts | 153 / 842 |
+| BSPs / BSP materials | 1 / 263 |
+| Bitmap records / BC7 records | 1,122 / 38 |
+| Sound permutations | 6,629, all embedded |
+| Scripts / globals / parameterized scripts | 54 / 12 / 0 |
+| Reserved syntax slots / active high-water count | 32,767 / 2,697 |
 
 Deferred team-change deaths have their own records keyed by full player and
 unit handles. Only the matching no-statistics death receives neutral kill
@@ -1529,21 +1529,21 @@ version-13 fields were checked against the supplied file where available;
 older CEA documentation sometimes describes different compression and
 memory limits and must not be applied indiscriminately.
 
-| Fact                                                                   | Primary source / observed check                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Version 13, 40-byte PC tag header, 64 MiB tag capacity                 | [Invader map definitions](https://github.com/SnowyMouse/invader/blob/master/include/invader/hek/map.hpp), [engine configuration](https://github.com/SnowyMouse/invader/blob/master/src/hek/map.cpp); fixture tag pointer `0x50000028`.                                                                                                                                                                       |
-| Infer linked base from tag array; current v13 is uncompressed          | [Invader map reader](https://github.com/SnowyMouse/invader/blob/master/src/map/map.cpp); header and index read directly from fixture.                                                                                                                                                                                                                                                                        |
-| MCC BSP external environment/lightmap vertex streams                   | [Invader BSP compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/scenario_structure_bsp.cpp), [build layout](https://github.com/SnowyMouse/invader/blob/master/src/build/build_workload.cpp), [BSP schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario_structure_bsp.json); fixture header has `0x2B5D0C` bytes at file offset `0x800`. |
-| BC7 format 18, environment flag bit 9 and external resource flag bit 8 | [Invader bitmap schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/bitmap.json); fixture contains 38 BC7 records and environment-flagged bitmaps.                                                                                                                                                                                                                              |
-| MCC script parameters, expanded syntax capacity                        | [Invader scenario schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario.json), [MCC editing kit change documentation](https://c20.reclaimers.net/h1/h1-ek/); fixture syntax is `56 + 32767 * 20` bytes.                                                                                                                                                                  |
-| MCC Halo 1 syntax limit is 32,767                                      | [Invader engine configuration](https://github.com/SnowyMouse/invader/blob/696830ff80af227e84e7237c2ef26eb2301ed110/src/hek/map.cpp#L94) uses `INT16_MAX`; all ten Ruby map headers reserve exactly this count.                                                                                                                                                                                               |
-| Mission-segment boolean/string contract                                | [Sapien's generated function documentation](https://github.com/Sigmmma/c20/blob/master/src/data/hs_docs/h1/hs_doc_sapien.txt) and [shipped MCC c10 scripts](https://github.com/NervyDestroyer/Halo-MCC-Scripts/blob/main/H1/levels/c10/scripts/mission_c10.hsc); Ruby's 225 calls also take one string, with boolean conditions used before `sleep`.                                                         |
-| Parameter wire records and local references                            | [Scenario schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario.json) defines 36-byte records, maximum 16 and local-variable flag bit 4; [public script compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/scenario/pre_compile.cpp) confirms primitive/global/local flags and the parameter slot in node data.                          |
-| Sound compression formats and cached sound data                        | [Invader sound compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/sound.cpp), existing Xbox sound definitions; fixture samples and tag fields checked directly.                                                                                                                                                                                                              |
-| MCC HUD canvas and independent bitmap half-scale                       | [Restored tagset author's format notes](https://github.com/Aerocatia/halopc-restored#hud-scale-is-still-480p); Ruby shield offsets and number advances are exactly twice their stock Xbox counterparts.                                                                                                                                                                                                      |
-| Xbox-order model and HUD meter flags                                   | [Invader model shader schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/shader_model.json), [HUD meter schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/hud_interface_types.json); Ruby and Mercury contain mixed flag states.                                                                                                                |
-| Empty Vorbis residue vectors contribute zero                           | [Xiph Vorbis 1.3.7 codebook implementation](https://github.com/xiph/vorbis/blob/v1.3.7/lib/codebook.c), `vorbis_book_decodevs_add`, `vorbis_book_decodev_add`, `vorbis_book_decodevv_add`; synthetic multi-pass streams and independent Ruby PCM comparison.                                                                                                                                                 |
-| Header and historical format differences                               | [Reclaimers map documentation](https://c20.reclaimers.net/h1/maps/), [SnowyMouse CEA format research](https://gist.github.com/SnowyMouse/39168bddd597549038a35d78aee39513); historical chunk compression is outside this implementation's scope.                                                                                                                                                             |
+| Fact | Primary source / observed check |
+| --- | --- |
+| Version 13, 40-byte PC tag header, 64 MiB tag capacity | [Invader map definitions](https://github.com/SnowyMouse/invader/blob/master/include/invader/hek/map.hpp), [engine configuration](https://github.com/SnowyMouse/invader/blob/master/src/hek/map.cpp); fixture tag pointer `0x50000028`. |
+| Infer linked base from tag array; current v13 is uncompressed | [Invader map reader](https://github.com/SnowyMouse/invader/blob/master/src/map/map.cpp); header and index read directly from fixture. |
+| MCC BSP external environment/lightmap vertex streams | [Invader BSP compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/scenario_structure_bsp.cpp), [build layout](https://github.com/SnowyMouse/invader/blob/master/src/build/build_workload.cpp), [BSP schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario_structure_bsp.json); fixture header has `0x2B5D0C` bytes at file offset `0x800`. |
+| BC7 format 18, environment flag bit 9 and external resource flag bit 8 | [Invader bitmap schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/bitmap.json); fixture contains 38 BC7 records and environment-flagged bitmaps. |
+| MCC script parameters, expanded syntax capacity | [Invader scenario schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario.json), [MCC editing kit change documentation](https://c20.reclaimers.net/h1/h1-ek/); fixture syntax is `56 + 32767 * 20` bytes. |
+| MCC Halo 1 syntax limit is 32,767 | [Invader engine configuration](https://github.com/SnowyMouse/invader/blob/696830ff80af227e84e7237c2ef26eb2301ed110/src/hek/map.cpp#L94) uses `INT16_MAX`; all ten Ruby map headers reserve exactly this count. |
+| Mission-segment boolean/string contract | [Sapien's generated function documentation](https://github.com/Sigmmma/c20/blob/master/src/data/hs_docs/h1/hs_doc_sapien.txt) and [shipped MCC c10 scripts](https://github.com/NervyDestroyer/Halo-MCC-Scripts/blob/main/H1/levels/c10/scripts/mission_c10.hsc); Ruby's 225 calls also take one string, with boolean conditions used before `sleep`. |
+| Parameter wire records and local references | [Scenario schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/scenario.json) defines 36-byte records, maximum 16 and local-variable flag bit 4; [public script compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/scenario/pre_compile.cpp) confirms primitive/global/local flags and the parameter slot in node data. |
+| Sound compression formats and cached sound data | [Invader sound compiler](https://github.com/SnowyMouse/invader/blob/master/src/tag/parser/compile/sound.cpp), existing Xbox sound definitions; fixture samples and tag fields checked directly. |
+| MCC HUD canvas and independent bitmap half-scale | [Restored tagset author's format notes](https://github.com/Aerocatia/halopc-restored#hud-scale-is-still-480p); Ruby shield offsets and number advances are exactly twice their stock Xbox counterparts. |
+| Xbox-order model and HUD meter flags | [Invader model shader schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/shader_model.json), [HUD meter schema](https://github.com/SnowyMouse/invader/blob/master/src/tag/hek/definition/hud_interface_types.json); Ruby and Mercury contain mixed flag states. |
+| Empty Vorbis residue vectors contribute zero | [Xiph Vorbis 1.3.7 codebook implementation](https://github.com/xiph/vorbis/blob/v1.3.7/lib/codebook.c), `vorbis_book_decodevs_add`, `vorbis_book_decodev_add`, `vorbis_book_decodevv_add`; synthetic multi-pass streams and independent Ruby PCM comparison. |
+| Header and historical format differences | [Reclaimers map documentation](https://c20.reclaimers.net/h1/maps/), [SnowyMouse CEA format research](https://gist.github.com/SnowyMouse/39168bddd597549038a35d78aee39513); historical chunk compression is outside this implementation's scope. |
 
 ### Gameplay glyph and HUD placement follow-up
 

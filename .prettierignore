@@ -1,0 +1,5 @@
+# This repository does not format with prettier, and upstream's tests assert exact
+# bytes and sizes of its docs, JSON and scripts (for example tools/test_egg.py,
+# tools/test_server_sim.py and the README table rows). gpa's prettier auto-fix
+# padded tables and reflowed files in the upstream merge, which failed those tests.
+*

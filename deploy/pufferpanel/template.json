@@ -4,7 +4,9 @@
   "install": [
     {
       "type": "download",
-      "files": ["${release_url}"]
+      "files": [
+        "${release_url}"
+      ]
     },
     {
       "type": "command",
@@ -135,12 +137,18 @@
   },
   "environment": {
     "type": "host",
-    "mounts": ["/lib32", "/usr/lib32"]
+    "mounts": [
+      "/lib32",
+      "/usr/lib32"
+    ]
   },
   "supportedEnvironments": [
     {
       "type": "host",
-      "mounts": ["/lib32", "/usr/lib32"]
+      "mounts": [
+        "/lib32",
+        "/usr/lib32"
+      ]
     }
   ],
   "requirements": {

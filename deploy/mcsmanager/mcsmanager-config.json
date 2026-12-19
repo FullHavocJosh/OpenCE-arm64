@@ -26,7 +26,10 @@
         "ie": "utf-8",
         "oe": "utf-8",
         "type": "universal",
-        "tag": ["halo", "opence"],
+        "tag": [
+          "halo",
+          "opence"
+        ],
         "processType": "general",
         "updateCommand": "",
         "crlf": 1,
@@ -78,7 +81,10 @@
         "ie": "utf-8",
         "oe": "utf-8",
         "type": "universal",
-        "tag": ["halo", "opence"],
+        "tag": [
+          "halo",
+          "opence"
+        ],
         "processType": "docker",
         "updateCommand": "",
         "crlf": 1,
@@ -111,7 +117,10 @@
         },
         "docker": {
           "image": "ghcr.io/ptero-eggs/games:source",
-          "ports": ["2302:2302/udp", "127.0.0.1:8080:8080/tcp"],
+          "ports": [
+            "2302:2302/udp",
+            "127.0.0.1:8080:8080/tcp"
+          ],
           "extraVolumes": [],
           "networkMode": "bridge",
           "networkAliases": [],

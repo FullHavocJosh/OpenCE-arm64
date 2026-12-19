@@ -67,13 +67,13 @@ overlays or firewall rules, point them at `OpenCE.exe`.
 The game finds the game data as on Linux. Refer to "Start the game" in
 [port/linux/README.md](../linux/README.md#start-the-game).
 
-| Item            | Location                                                                       |
-| --------------- | ------------------------------------------------------------------------------ |
-| Settings        | `config.toml` next to `OpenCE.exe`                                             |
-| Saved games     | `%APPDATA%\halo`, or `paths.saves` in `config.toml`                            |
-| Log             | `debug.txt` in the data root (the folder that contains `maps\`)                |
+| Item | Location |
+| --- | --- |
+| Settings | `config.toml` next to `OpenCE.exe` |
+| Saved games | `%APPDATA%\halo`, or `paths.saves` in `config.toml` |
+| Log | `debug.txt` in the data root (the folder that contains `maps\`) |
 | Log of the port | The console. The release build has no console: `halo.log` next to `OpenCE.exe` |
-| Crash reports   | `crashes\` next to `OpenCE.exe`, until the game sends them                     |
+| Crash reports | `crashes\` next to `OpenCE.exe`, until the game sends them |
 
 ## How the port operates
 
@@ -117,12 +117,12 @@ address-space constraints.
 
 These files use only the Windows SDK:
 
-| File                                   | Contents                                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `src/win32_files.c`, `src/win32_net.c` | The file and socket functions of `port/linux/src/posix.h`.                                                                  |
-| `src/win32_posix.c`                    | The POSIX functions on Windows threads, critical sections, condition variables, `VirtualAlloc` and the performance counter. |
-| `src/win32_memory_watch.c`             | The write tracking of textures, with a vectored exception handler.                                                          |
-| `src/win32_crash.c`                    | The crash reports. Refer to "Crash reports".                                                                                |
+| File | Contents |
+| --- | --- |
+| `src/win32_files.c`, `src/win32_net.c` | The file and socket functions of `port/linux/src/posix.h`. |
+| `src/win32_posix.c` | The POSIX functions on Windows threads, critical sections, condition variables, `VirtualAlloc` and the performance counter. |
+| `src/win32_memory_watch.c` | The write tracking of textures, with a vectored exception handler. |
+| `src/win32_crash.c` | The crash reports. Refer to "Crash reports". |
 
 `port.json` gives the Linux files that these files replace, and the Windows
 libraries of the link.

@@ -87,6 +87,6 @@ def test_the_line_is_typed_with_the_keys():
 
 def test_the_host_import_is_declared():
     # a guest import is listed, declared to the guest and defined in the host, or the image does not link
-    assert "host_sdl_text_input_active" in read("port/android/host_imports.list").split()
+    assert "host_sdl_text_input_active" in read("port/guest/host_imports.list").split()
     assert "int host_sdl_text_input_active(unsigned int window);" in read("port/guest/runtime/guest_host.h")
     assert "int host_sdl_text_input_active(uint32_t window)" in read("port/android/host/host_sdl.c")

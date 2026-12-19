@@ -5,9 +5,9 @@ dedicated server (`docs/dedicated_server.md`). Each unzips a release's
 `halo-linux-release.zip` into the instance's folder and runs
 `./opence --server` there, stopped with `quit`.
 
-| Entry  | How it runs                                                                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Host   | On the node itself, which needs the 32-bit C runtime (Debian and Ubuntu: `dpkg --add-architecture i386 && apt install libc6:i386`)       |
+| Entry | How it runs |
+| --- | --- |
+| Host | On the node itself, which needs the 32-bit C runtime (Debian and Ubuntu: `dpkg --add-architecture i386 && apt install libc6:i386`) |
 | Docker | In a container of `ghcr.io/ptero-eggs/games:source` (Debian 12 with the 32-bit libraries), the instance's folder mounted at `/workspace` |
 
 ## Using it

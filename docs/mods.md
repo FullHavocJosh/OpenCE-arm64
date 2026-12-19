@@ -87,7 +87,7 @@ later plays.
   just before it. Mods that ask in a ring (a after b, b after a) load
   alphabetically, and the game's log says so.
 - The main menu's **Mods** (in the PC version's menus, `display.menus =
-"pc"`, the default) is laid out as the game lobby is: the mods on the
+  "pc"`, the default) is laid out as the game lobby is: the mods on the
   left as a resource pack list has them, the one at the top playing over
   all those below it (the load order upside down: the mod loaded last is at
   the top), and the chosen mod's details in the frame on the right (its
@@ -135,11 +135,11 @@ and the game's log says which conflict.
 
 At the console:
 
-| Command             | What it does                                                                                                                                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mods_list`         | Lists the mods in the mods folder in their load order, and which are on, then how many of the map's string lists, bitmaps, sounds and models the mods play.                                                                                                                                           |
-| `mods_reload`       | Finds the mods again and reads their files again: a changed file is read again (one that now fails a check leaves what was played before), a new one is played, and the map's tag comes back for a file that is gone. If a sound changed, all sounds stop. It does nothing while `mods_enable false`. |
-| `mods_enable false` | Plays the map's own tags until `mods_enable true` or the next map.                                                                                                                                                                                                                                    |
+| Command | What it does |
+| --- | --- |
+| `mods_list` | Lists the mods in the mods folder in their load order, and which are on, then how many of the map's string lists, bitmaps, sounds and models the mods play. |
+| `mods_reload` | Finds the mods again and reads their files again: a changed file is read again (one that now fails a check leaves what was played before), a new one is played, and the map's tag comes back for a file that is gone. If a sound changed, all sounds stop. It does nothing while `mods_enable false`. |
+| `mods_enable false` | Plays the map's own tags until `mods_enable true` or the next map. |
 
 These commands work in any game, a client's too: they change nothing of the
 game.
@@ -161,13 +161,13 @@ other group (a `.weapon`, `.vehicle`, `.model_collision_geometry` or
 `.scenario`, for example): they would change what the machines of a network
 game must agree on.
 
-| Group               | Extension                                      | What it is                                                                                    |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Sound               | `.sound`                                       | Sounds, music and dialogue                                                                    |
-| Bitmap              | `.bitmap`                                      | Textures, sprites, the HUD's pictures                                                         |
-| Unicode string list | `.unicode_string_list`                         | The text the game shows                                                                       |
-| String list         | `.string_list`                                 | Other text                                                                                    |
-| Model               | `.gbxmodel` (Halo PC's), `.model` (the Xbox's) | What objects look like: weapons, first-person weapons and arms, vehicles, scenery, characters |
+| Group | Extension | What it is |
+| --- | --- | --- |
+| Sound | `.sound` | Sounds, music and dialogue |
+| Bitmap | `.bitmap` | Textures, sprites, the HUD's pictures |
+| Unicode string list | `.unicode_string_list` | The text the game shows |
+| String list | `.string_list` | Other text |
+| Model | `.gbxmodel` (Halo PC's), `.model` (the Xbox's) | What objects look like: weapons, first-person weapons and arms, vehicles, scenery, characters |
 
 A file must be a Halo PC tag file of its group, as the Halo Editing Kit's
 tools and Invader write them (a model also as `invader-extract` writes an

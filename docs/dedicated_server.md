@@ -36,15 +36,15 @@ status's `pid`, `instance`...).
 
 ## Command line
 
-| Argument             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--server`           | Dedicated server mode (as `HALO_SERVER=1` or `server.enabled = true`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `--config <path>`    | The settings file; default `config.toml` beside the executable. `HALO_CONFIG_FILE`, when it is set, wins over `--config`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `--version`          | Prints `OpenCE build-<n> (network version <v>)` and exits 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `--keygen`           | Writes a new publisher key (`server.publisher_key_file`) unless one exists, prints its public key and key id, exits 0; exits 3 when the key cannot be made, read or written                                                                                                                                                                                                                                                                                                                                                                                               |
-| `--sign <text>`      | Prints the publisher key's Ed25519 signature of the text, in hex (an application's proof of key), exits 0; exits 3 without a text or a usable key                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Argument | What it does |
+| --- | --- |
+| `--server` | Dedicated server mode (as `HALO_SERVER=1` or `server.enabled = true`) |
+| `--config <path>` | The settings file; default `config.toml` beside the executable. `HALO_CONFIG_FILE`, when it is set, wins over `--config` |
+| `--version` | Prints `OpenCE build-<n> (network version <v>)` and exits 0 |
+| `--keygen` | Writes a new publisher key (`server.publisher_key_file`) unless one exists, prints its public key and key id, exits 0; exits 3 when the key cannot be made, read or written |
+| `--sign <text>` | Prints the publisher key's Ed25519 signature of the text, in hex (an application's proof of key), exits 0; exits 3 without a text or a usable key |
 | `--probe [<invite>]` | A look at a server, for a list site that shows its state: joins nothing and never starts a server (whatever `--server`, `HALO_SERVER` or `server.enabled` say). It finds the invite's game over its tunnel (without an invite, the LAN's first) and prints it as one line of JSON, the game of the invite's host alone (never another game that answers), and exits 0; when nothing answers in 30 seconds it prints `{"ok":false,"error":"no game answered in 30 seconds"}` and exits 1. Internet play is as set (`network.online`, on by default), which an invite needs |
-| `--help`             | Prints these, exits 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `--help` | Prints these, exits 0 |
 
 `--version`, `--help`, `--keygen`, `--sign` and `--probe` write no settings: the
 settings file is read, never completed or made. `--probe` wins over
@@ -54,20 +54,8 @@ settings file is read, never completed or made. `--probe` wins over
 A probe's line:
 
 ```json
-{
-  "ok": true,
-  "name": "OpenCE Server",
-  "map": "bloodgulch",
-  "gametype": "ctf",
-  "players": 5,
-  "max_players": 16,
-  "teams": true,
-  "in_progress": true,
-  "open": true,
-  "dedicated": true,
-  "network_version": 44,
-  "kind": 0
-}
+{"ok":true,"name":"OpenCE Server","map":"bloodgulch","gametype":"ctf","players":5,"max_players":16,
+ "teams":true,"in_progress":true,"open":true,"dedicated":true,"network_version":44,"kind":0}
 ```
 
 `gametype` is the game engine's name (`ctf`, `slayer`, `oddball`, `king`,
@@ -118,15 +106,15 @@ base resources. See [MCC package sharing](../port/linux/README.md#mcc-package-sh
 
 ## Exit codes and signals
 
-| Code    | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0       | Stopped: `quit`, `sv_stop` (now, or at the end of its drain), SIGTERM or SIGINT                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| 1       | A fatal error in the game (a halt, a map that failed to load); the last error lines were logged. The process exits within 5 seconds of the error, even when what runs at the exit (a hook, a listing's withdrawal) does not return                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 2       | No usable game data: `maps/ui.map`, or every rotation map, missing or not a cache file; nothing was bound                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 3       | Bad server configuration: no rotation entry that can be played (and `server.rotation_fallback` off), `server.web_port` past 65535, a web port the server may not bind (a port below 1024 without the right to it) or whose `server.web_bind` is an address the machine does not have, or a web password (admin, moderator or viewer) shorter than 8 characters with the web port bound beyond loopback (on loopback, a warning), or the owner's (`server.web_owner_password`) shorter than 8 wherever it is bound; `--keygen` or `--sign` failing. An entry that cannot be played (a bad gametype file among them) is left out with a warning: the server stops only when none is left |
-| 4       | A port in use: the tunnel's UDP port, or the web port (another program listens on it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 5       | Restart requested by `sv_restart` or after an automatic update. For an update with a different network version, the server restarts after the game. With the same network version it waits until it has been empty for 10 minutes. See [Updates](#updates).                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| 128 + n | Stopped by signal n: a second SIGTERM or SIGINT, or the shutdown not done 5 seconds after the first                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Code | Meaning |
+| --- | --- |
+| 0 | Stopped: `quit`, `sv_stop` (now, or at the end of its drain), SIGTERM or SIGINT |
+| 1 | A fatal error in the game (a halt, a map that failed to load); the last error lines were logged. The process exits within 5 seconds of the error, even when what runs at the exit (a hook, a listing's withdrawal) does not return |
+| 2 | No usable game data: `maps/ui.map`, or every rotation map, missing or not a cache file; nothing was bound |
+| 3 | Bad server configuration: no rotation entry that can be played (and `server.rotation_fallback` off), `server.web_port` past 65535, a web port the server may not bind (a port below 1024 without the right to it) or whose `server.web_bind` is an address the machine does not have, or a web password (admin, moderator or viewer) shorter than 8 characters with the web port bound beyond loopback (on loopback, a warning), or the owner's (`server.web_owner_password`) shorter than 8 wherever it is bound; `--keygen` or `--sign` failing. An entry that cannot be played (a bad gametype file among them) is left out with a warning: the server stops only when none is left |
+| 4 | A port in use: the tunnel's UDP port, or the web port (another program listens on it) |
+| 5 | Restart requested by `sv_restart` or after an automatic update. For an update with a different network version, the server restarts after the game. With the same network version it waits until it has been empty for 10 minutes. See [Updates](#updates). |
+| 128 + n | Stopped by signal n: a second SIGTERM or SIGINT, or the shutdown not done 5 seconds after the first |
 
 SIGTERM and SIGINT stop the server: a game in progress goes to its
 postgame, every machine is told, the listings are withdrawn, and it exits 0.
@@ -161,12 +149,7 @@ line a panel waits for. With `server.log_format = "json"` each line is an
 object instead, and the line a panel waits for holds `"msg":"ready (`:
 
 ```json
-{
-  "time": "2026-10-19T18:03:11Z",
-  "level": "info",
-  "cat": "server",
-  "msg": "ready (tunnel 2302/udp, ...)"
-}
+{"time":"2026-10-19T18:03:11Z","level":"info","cat":"server","msg":"ready (tunnel 2302/udp, ...)"}
 ```
 
 Every line is also kept in the log the web's viewers read (`/api/log`,
@@ -218,35 +201,35 @@ session. The server's
 commands come first, so `kick` and `ban` are always the server's below, not
 the game's console commands of those names.
 
-| Command                                                                                                                                        | Role                             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `help [command]`                                                                                                                               | viewer                           | The commands, or one command's use                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `sv_status [--json]`                                                                                                                           | viewer                           | The server's state, map, gametype, players, uptime, games played, network version, listing and next game                                                                                                                                                                                                                                                                                                                                                           |
-| `sv_players [--json]`                                                                                                                          | viewer                           | Each player's slot, name, team, score, kills, deaths, assists, ping and machine; with the owner role or `server.log_addresses`, their address and hardware id                                                                                                                                                                                                                                                                                                      |
-| `sv_rotation` (`sv_mapcycle`), `sv_maps`, `sv_gametypes`, `sv_version`, `sv_log [n]`                                                           | viewer                           | Lists: the rotation, the maps there are, the gametypes, the build, the log's last n lines                                                                                                                                                                                                                                                                                                                                                                          |
-| `sv_bans` (`sv_banlist`), `sv_settings`                                                                                                        | admin                            | Lists: the bans of `bans.txt`, the settings `sv_set` changes                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `sv_masters`, `sv_publisher`                                                                                                                   | viewer                           | The master servers and how each answered; the publisher key's id and public key (never its seed)                                                                                                                                                                                                                                                                                                                                                                   |
-| `say <text>` (`sv_say`)                                                                                                                        | moderator                        | A notice on every machine's screen                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `tell <player> <text>`                                                                                                                         | moderator                        | A notice on one player's machine                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `kick <player>` (`sv_kick`)                                                                                                                    | moderator                        | Drops the player's machine; it may join again. A player still in the game whose machine has gone is taken out (a ban of one is refused: there is nothing to ban)                                                                                                                                                                                                                                                                                                   |
-| `ban <player> [<duration>] [<reason>]` (`sv_ban`)                                                                                              | moderator (a day at most), admin | Drops the player's machine and bans its address and hardware id, for the duration (else for ever). A moderator must give a duration of a day or less: a ban for ever, or longer, is refused                                                                                                                                                                                                                                                                        |
-| `unban <number\|address\|hardware id>` (`sv_unban`)                                                                                            | admin                            | Takes a ban out of `bans.txt`; the machine may join again at once, by the LAN or the internet                                                                                                                                                                                                                                                                                                                                                                      |
-| `sv_ban_address <address\|hardware id\|discord:<id>> [<duration>] [<reason>]`                                                                  | admin                            | Bans an IPv4 address (`a.b.c.d`), a hardware id (up to 32 hex digits) or a verified Discord account (`discord:` and its id, below), its machine here or not: its line in `bans.txt` as `ban` writes it (the other part `none`), so that `sv_bans`, `unban` and `GET /api/bans` see it, and a machine present of that address or hardware id is dropped as `ban` drops it (`player_left`'s reason `banned`). Answers `ban <n> added` (`n`: its number in `sv_bans`) |
-| `sv_vpn`                                                                                                                                       | viewer                           | The VPN policy, the netlist held (its masters, serial, ranges, age) and the joins refused for it ("VPNs and linked Discord accounts")                                                                                                                                                                                                                                                                                                                              |
-| `sv_vpn_check <address>`                                                                                                                       | moderator                        | Whether an IPv4 address is refused as a VPN's, and by what (`netlist`, `vpn_block.txt`, `vpn_allow.txt`)                                                                                                                                                                                                                                                                                                                                                           |
-| `sv_vpn_fetch`                                                                                                                                 | admin                            | Fetches the masters' netlists now                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `mute <player> [<minutes>]`, `unmute <player>`                                                                                                 | moderator                        | The host's mute of a player's chat and voice for everyone                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `sv_op <player>` (`op`), `sv_deop <player\|#number\|name>` (`deop`), `sv_ops`                                                                  | admin                            | Makes a player an OP with a new code, a player again, and lists the OPs ("OPs", below)                                                                                                                                                                                                                                                                                                                                                                             |
-| `sv_map <map> [<gametype>]`, `sv_map <entry>`                                                                                                  | moderator                        | Plays that game (or a rotation entry, `map:gametype+rule=value`; a co-op one too), below                                                                                                                                                                                                                                                                                                                                                                           |
-| `sv_map_next` (`sv_next`)                                                                                                                      | moderator                        | Ends the game without its scores and plays the rotation's next                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `sv_end_game`                                                                                                                                  | moderator                        | Ends the game: its scores, then the next                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `sv_rotation_set <entries>`, `sv_rotation_add <entry>`, `sv_rotation_del <n>`, `sv_rotation_begin [<n>]` (`sv_mapcycle_add`, `_del`, `_begin`) | admin                            | Changes the rotation (written to `server.rotation`, 4096 characters at most)                                                                                                                                                                                                                                                                                                                                                                                       |
-| `sv_set <setting> <value>`                                                                                                                     | admin                            | Changes one of the server's settings, now where it can be, and in `config.toml` (below); a setting its environment variable sets is refused. A value is 256 characters at most                                                                                                                                                                                                                                                                                     |
-| `sv_name <name>`, `sv_maxplayers <n>`, `sv_password [<password>]`, `sv_public <0\|1>`, `sv_motd <text>`                                        | admin                            | `sv_set` of `server.name`, `server.max_players`, `server.password`, `server.public`, `server.motd`                                                                                                                                                                                                                                                                                                                                                                 |
-| `sv_reload`                                                                                                                                    | admin                            | Reads `config.toml`'s server settings, the rotation and the gametype files again (as SIGHUP)                                                                                                                                                                                                                                                                                                                                                                       |
-| `sv_stop [now\|game\|empty] [<notice>]`, `sv_stop cancel`                                                                                      | owner                            | Stops the server (exit code 0): `now` (the default) as `quit` does; `game` once the game being played is over, `empty` once nobody plays (a drain, below); `cancel` the drain waiting. The notice is said to every machine first                                                                                                                                                                                                                                   |
-| `sv_restart [now\|game\|empty] [<notice>]`, `sv_restart cancel`                                                                                | owner                            | As `sv_stop`, with exit code 5 (restart me)                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `quit` (`exit`)                                                                                                                                | owner                            | Stops the server (exit code 0)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Command | Role | What it does |
+| --- | --- | --- |
+| `help [command]` | viewer | The commands, or one command's use |
+| `sv_status [--json]` | viewer | The server's state, map, gametype, players, uptime, games played, network version, listing and next game |
+| `sv_players [--json]` | viewer | Each player's slot, name, team, score, kills, deaths, assists, ping and machine; with the owner role or `server.log_addresses`, their address and hardware id |
+| `sv_rotation` (`sv_mapcycle`), `sv_maps`, `sv_gametypes`, `sv_version`, `sv_log [n]` | viewer | Lists: the rotation, the maps there are, the gametypes, the build, the log's last n lines |
+| `sv_bans` (`sv_banlist`), `sv_settings` | admin | Lists: the bans of `bans.txt`, the settings `sv_set` changes |
+| `sv_masters`, `sv_publisher` | viewer | The master servers and how each answered; the publisher key's id and public key (never its seed) |
+| `say <text>` (`sv_say`) | moderator | A notice on every machine's screen |
+| `tell <player> <text>` | moderator | A notice on one player's machine |
+| `kick <player>` (`sv_kick`) | moderator | Drops the player's machine; it may join again. A player still in the game whose machine has gone is taken out (a ban of one is refused: there is nothing to ban) |
+| `ban <player> [<duration>] [<reason>]` (`sv_ban`) | moderator (a day at most), admin | Drops the player's machine and bans its address and hardware id, for the duration (else for ever). A moderator must give a duration of a day or less: a ban for ever, or longer, is refused |
+| `unban <number\|address\|hardware id>` (`sv_unban`) | admin | Takes a ban out of `bans.txt`; the machine may join again at once, by the LAN or the internet |
+| `sv_ban_address <address\|hardware id\|discord:<id>> [<duration>] [<reason>]` | admin | Bans an IPv4 address (`a.b.c.d`), a hardware id (up to 32 hex digits) or a verified Discord account (`discord:` and its id, below), its machine here or not: its line in `bans.txt` as `ban` writes it (the other part `none`), so that `sv_bans`, `unban` and `GET /api/bans` see it, and a machine present of that address or hardware id is dropped as `ban` drops it (`player_left`'s reason `banned`). Answers `ban <n> added` (`n`: its number in `sv_bans`) |
+| `sv_vpn` | viewer | The VPN policy, the netlist held (its masters, serial, ranges, age) and the joins refused for it ("VPNs and linked Discord accounts") |
+| `sv_vpn_check <address>` | moderator | Whether an IPv4 address is refused as a VPN's, and by what (`netlist`, `vpn_block.txt`, `vpn_allow.txt`) |
+| `sv_vpn_fetch` | admin | Fetches the masters' netlists now |
+| `mute <player> [<minutes>]`, `unmute <player>` | moderator | The host's mute of a player's chat and voice for everyone |
+| `sv_op <player>` (`op`), `sv_deop <player\|#number\|name>` (`deop`), `sv_ops` | admin | Makes a player an OP with a new code, a player again, and lists the OPs ("OPs", below) |
+| `sv_map <map> [<gametype>]`, `sv_map <entry>` | moderator | Plays that game (or a rotation entry, `map:gametype+rule=value`; a co-op one too), below |
+| `sv_map_next` (`sv_next`) | moderator | Ends the game without its scores and plays the rotation's next |
+| `sv_end_game` | moderator | Ends the game: its scores, then the next |
+| `sv_rotation_set <entries>`, `sv_rotation_add <entry>`, `sv_rotation_del <n>`, `sv_rotation_begin [<n>]` (`sv_mapcycle_add`, `_del`, `_begin`) | admin | Changes the rotation (written to `server.rotation`, 4096 characters at most) |
+| `sv_set <setting> <value>` | admin | Changes one of the server's settings, now where it can be, and in `config.toml` (below); a setting its environment variable sets is refused. A value is 256 characters at most |
+| `sv_name <name>`, `sv_maxplayers <n>`, `sv_password [<password>]`, `sv_public <0\|1>`, `sv_motd <text>` | admin | `sv_set` of `server.name`, `server.max_players`, `server.password`, `server.public`, `server.motd` |
+| `sv_reload` | admin | Reads `config.toml`'s server settings, the rotation and the gametype files again (as SIGHUP) |
+| `sv_stop [now\|game\|empty] [<notice>]`, `sv_stop cancel` | owner | Stops the server (exit code 0): `now` (the default) as `quit` does; `game` once the game being played is over, `empty` once nobody plays (a drain, below); `cancel` the drain waiting. The notice is said to every machine first |
+| `sv_restart [now\|game\|empty] [<notice>]`, `sv_restart cancel` | owner | As `sv_stop`, with exit code 5 (restart me) |
+| `quit` (`exit`) | owner | Stops the server (exit code 0) |
 
 `sv_map`'s game is played as soon as it can be, and its answer says when:
 `next: <entry> (now)` in the lobby before its start was sent (the lobby
@@ -321,44 +304,44 @@ refused (`400 failed` from `sv_set`, `schema` in `PUT /api/settings`'s
 `from <min>`) or `<setting> is one of <a>|<b>|<c>`; a choice may be given
 in either case, and is kept as the table spells it:
 
-| Setting                                                                                 | Choices or range                                                                                                  |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `server.max_players`                                                                    | 2 to 127                                                                                                          |
-| `server.min_players`                                                                    | 1 to 16                                                                                                           |
-| `server.lobby_seconds`, `server.postgame_seconds`                                       | 0 to 300                                                                                                          |
-| `server.empty_seconds`, `server.idle_minutes`                                           | 0 or more                                                                                                         |
-| `server.frame_rate`                                                                     | 30 to 120                                                                                                         |
-| `server.team_start`                                                                     | `one`, `both`, `skip`                                                                                             |
-| `server.team_switch_cooldown_seconds`                                                   | 0 to 3600                                                                                                         |
-| `server.log_format`                                                                     | `text`, `json`                                                                                                    |
-| `server.auto_update`                                                                    | `off`, `check`, `install`                                                                                         |
-| `server.coop_difficulty`                                                                | `easy`, `normal`, `hard`, `impossible`                                                                            |
-| `network.text_chat`                                                                     | `on`, `links`, `off`                                                                                              |
-| `server.chat_filter`                                                                    | `off`, `censor`, `block`                                                                                          |
-| `server.vpn_policy`                                                                     | `off`, `link`, `block`                                                                                            |
-| `server.vpn_fail`                                                                       | `open`, `closed`                                                                                                  |
-| `server.link_min_age_days`                                                              | 0 to 3650                                                                                                         |
-| `server.update_check_minutes`                                                           | 5 to 1440                                                                                                         |
-| `server.update_game_minutes`                                                            | 0 to 240                                                                                                          |
-| `server.max_machines_per_address`                                                       | 0 to 128                                                                                                          |
-| `server.afk_kick_minutes`                                                               | 0 to 60                                                                                                           |
-| `server.afk_kick_full_minutes`                                                          | 2 to 60                                                                                                           |
-| `server.coop_bsp_switch`                                                                | `majority`, `anyone`                                                                                              |
-| `server.coop_bsp_switch_cooldown_seconds`                                               | 0 to 300                                                                                                          |
-| `server.map_vote_choices`                                                               | 2 to 6                                                                                                            |
-| `server.map_vote_seconds`                                                               | 5 to 120                                                                                                          |
-| `server.chat_filter_slurs`, `server.chat_filter_swearing`, `server.chat_filter_insults` | `off`, `severe`, `strong`, `mild`                                                                                 |
-| `network.voice_mode`                                                                    | `off`, `team_proximity`, `team_enemy_proximity`, `team_global`, `team_global_enemy_proximity`                     |
-| `network.voice_kbps`                                                                    | 8 to 64                                                                                                           |
-| `network.votekick_threshold`                                                            | `dynamic`, `static`                                                                                               |
-| `network.votekick_percent`                                                              | 1 to 100                                                                                                          |
-| `network.votekick_minutes`                                                              | 0 to 60                                                                                                           |
-| `network.votekick_ban_minutes`                                                          | 1 to 1440                                                                                                         |
-| `network.map_share_upload`                                                              | 16 to 256000                                                                                                      |
-| `network.coop_friendly_fire`                                                            | `off`, `on`, `shields_only`, `explosives_only`                                                                    |
-| `network.coop_team_wipe`                                                                | `auto`, `revert`, `respawn` (`auto`: a public server, `server.public` with internet play, only respawns the team) |
-| `network.shield_effects`                                                                | `stock`, `glow`, `light_show`, `overshield`, `glow_overshield`, `light_show_overshield`, `players`                |
-| `network.vehicle_riding`, `server.vehicle_riding_override_gametype`                     | `true`, `false` (from the next map)                                                                               |
+| Setting | Choices or range |
+| --- | --- |
+| `server.max_players` | 2 to 127 |
+| `server.min_players` | 1 to 16 |
+| `server.lobby_seconds`, `server.postgame_seconds` | 0 to 300 |
+| `server.empty_seconds`, `server.idle_minutes` | 0 or more |
+| `server.frame_rate` | 30 to 120 |
+| `server.team_start` | `one`, `both`, `skip` |
+| `server.team_switch_cooldown_seconds` | 0 to 3600 |
+| `server.log_format` | `text`, `json` |
+| `server.auto_update` | `off`, `check`, `install` |
+| `server.coop_difficulty` | `easy`, `normal`, `hard`, `impossible` |
+| `network.text_chat` | `on`, `links`, `off` |
+| `server.chat_filter` | `off`, `censor`, `block` |
+| `server.vpn_policy` | `off`, `link`, `block` |
+| `server.vpn_fail` | `open`, `closed` |
+| `server.link_min_age_days` | 0 to 3650 |
+| `server.update_check_minutes` | 5 to 1440 |
+| `server.update_game_minutes` | 0 to 240 |
+| `server.max_machines_per_address` | 0 to 128 |
+| `server.afk_kick_minutes` | 0 to 60 |
+| `server.afk_kick_full_minutes` | 2 to 60 |
+| `server.coop_bsp_switch` | `majority`, `anyone` |
+| `server.coop_bsp_switch_cooldown_seconds` | 0 to 300 |
+| `server.map_vote_choices` | 2 to 6 |
+| `server.map_vote_seconds` | 5 to 120 |
+| `server.chat_filter_slurs`, `server.chat_filter_swearing`, `server.chat_filter_insults` | `off`, `severe`, `strong`, `mild` |
+| `network.voice_mode` | `off`, `team_proximity`, `team_enemy_proximity`, `team_global`, `team_global_enemy_proximity` |
+| `network.voice_kbps` | 8 to 64 |
+| `network.votekick_threshold` | `dynamic`, `static` |
+| `network.votekick_percent` | 1 to 100 |
+| `network.votekick_minutes` | 0 to 60 |
+| `network.votekick_ban_minutes` | 1 to 1440 |
+| `network.map_share_upload` | 16 to 256000 |
+| `network.coop_friendly_fire` | `off`, `on`, `shields_only`, `explosives_only` |
+| `network.coop_team_wipe` | `auto`, `revert`, `respawn` (`auto`: a public server, `server.public` with internet play, only respawns the team) |
+| `network.shield_effects` | `stock`, `glow`, `light_show`, `overshield`, `glow_overshield`, `light_show_overshield`, `players` |
+| `network.vehicle_riding`, `server.vehicle_riding_override_gametype` | `true`, `false` (from the next map) |
 
 A dedicated server may also keep words out of its chat and its players'
 names (`server.chat_filter`, off by default): the words of streamer mode's
@@ -416,13 +399,13 @@ A player kept out by a vote before saying their code is kept out as anyone.
 An OP's chat runs these commands with the moderator's role (a ban is for a
 day at most), answers them to the OP alone, and says them to nobody:
 
-| In the chat                                      | Runs             |
-| ------------------------------------------------ | ---------------- |
-| `!kick <player>`                                 | `kick`           |
-| `!ban <player> <duration> [<reason>]`            | `ban`            |
+| In the chat | Runs |
+| --- | --- |
+| `!kick <player>` | `kick` |
+| `!ban <player> <duration> [<reason>]` | `ban` |
 | `!mute <player> [<minutes>]`, `!unmute <player>` | `mute`, `unmute` |
-| `!next`                                          | `sv_map_next`    |
-| `!map <map> [<gametype>]`, `!map <entry>`        | `sv_map`         |
+| `!next` | `sv_map_next` |
+| `!map <map> [<gametype>]`, `!map <entry>` | `sv_map` |
 
 A player who is no OP is told so, and those words are not said. An OP's
 other lines are their own, with `[OP] ` before the text (`Guven: [OP]
@@ -489,11 +472,11 @@ page count from the next map. A map's own choice still wins.
 
 For example (a co-op entry's own rule and a map's choice still win):
 
-| `network.vehicle_riding` | `server.vehicle_riding_override_gametype` | Riding                                                  |
-| ------------------------ | ----------------------------------------- | ------------------------------------------------------- |
-| `true`                   | `false`                                   | On in co-op; multiplayer follows each gametype          |
-| `false`                  | `true`                                    | Off in multiplayer (unless a map turns it on)           |
-| `true`                   | `true`                                    | On in co-op and multiplayer (unless a map turns it off) |
+| `network.vehicle_riding` | `server.vehicle_riding_override_gametype` | Riding |
+| --- | --- | --- |
+| `true` | `false` | On in co-op; multiplayer follows each gametype |
+| `false` | `true` | Off in multiplayer (unless a map turns it on) |
+| `true` | `true` | On in co-op and multiplayer (unless a map turns it off) |
 
 ### Changing teams
 
@@ -559,11 +542,11 @@ pass of a Discord account linked at a master the server publishes to ("Player
 keys, links and passes" there): a player on a VPN links a Discord account
 once, and joins. `server.vpn_policy`, live:
 
-| Value                | A machine from a listed address                                                                                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Value | A machine from a listed address |
+| --- | --- |
 | `link` (the default) | is refused with "This server blocks VPNs: link Discord in Settings, Account to join, or turn your VPN off", unless it shows a pass (which an updated game does at once, by itself, when it holds one) |
-| `block`              | is refused, pass or not ("This server does not allow VPNs")                                                                                                                                           |
-| `off`                | joins                                                                                                                                                                                                 |
+| `block` | is refused, pass or not ("This server does not allow VPNs") |
+| `off` | joins |
 
 The server fetches the netlist of each master it publishes to (the masters
 of `server.masters_file`, or every built-in official master when it names
@@ -708,63 +691,60 @@ are checked in all. `/api/login` takes `POST` alone (any other method:
 ### Errors
 
 ```json
-{
-  "ok": false,
-  "error": { "code": "forbidden", "message": "needs the admin role" }
-}
+{"ok":false,"error":{"code":"forbidden","message":"needs the admin role"}}
 ```
 
-| Status | Codes                                                                                                                                                                                                    |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`, `schema` (a field missing or out of range), `failed` (the command ran and failed: its lines in `lines`), `rejected` (rotation entries: `rejected[]`), `invalid` (a gametype file: `line`) |
-| 401    | `denied` (no session, or a wrong password)                                                                                                                                                               |
-| 403    | `forbidden` (the role; the owner's password from beyond the machine), `csrf`, `origin`                                                                                                                   |
-| 404    | `not_found` (also a command that is not one, a player or a ban that is not there)                                                                                                                        |
-| 405    | `method`                                                                                                                                                                                                 |
-| 409    | `pinned` (a setting its environment variable sets), `changed` (a player's action whose slot holds another player now: the current name in `name`, nothing done)                                          |
-| 413    | `too_large`                                                                                                                                                                                              |
-| 426    | `bad_request` (the WebSocket's version is not 13)                                                                                                                                                        |
-| 429    | `rate_limited`, `locked` (with `Retry-After`)                                                                                                                                                            |
-| 500    | `internal` (out of memory, a file that cannot be written)                                                                                                                                                |
-| 503    | `loading` (the game did not answer in 20 seconds, as while a map loads; with `Retry-After: 5`), `starting`, `busy` (8 RCON connections already; with `Retry-After: 5`)                                   |
+| Status | Codes |
+| --- | --- |
+| 400 | `bad_request`, `schema` (a field missing or out of range), `failed` (the command ran and failed: its lines in `lines`), `rejected` (rotation entries: `rejected[]`), `invalid` (a gametype file: `line`) |
+| 401 | `denied` (no session, or a wrong password) |
+| 403 | `forbidden` (the role; the owner's password from beyond the machine), `csrf`, `origin` |
+| 404 | `not_found` (also a command that is not one, a player or a ban that is not there) |
+| 405 | `method` |
+| 409 | `pinned` (a setting its environment variable sets), `changed` (a player's action whose slot holds another player now: the current name in `name`, nothing done) |
+| 413 | `too_large` |
+| 426 | `bad_request` (the WebSocket's version is not 13) |
+| 429 | `rate_limited`, `locked` (with `Retry-After`) |
+| 500 | `internal` (out of memory, a file that cannot be written) |
+| 503 | `loading` (the game did not answer in 20 seconds, as while a map loads; with `Retry-After: 5`), `starting`, `busy` (8 RCON connections already; with `Retry-After: 5`) |
 
 ### Endpoints
 
-| Method, path                                | Role                    | Body → answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /healthz`                              | none                    | `200 {"state":"lobby"}` (or `loading`, `playing`, `postgame`) while the server hosts and its frames run; `503` with `{"state":"starting"}`, `{"state":"stalled"}` (no frame for a minute) or the other state otherwise                                                                                                                                                                                                                                                                      |
-| `GET /metrics`                              | none (`server.metrics`) | Prometheus text                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `GET /api/status`                           | viewer                  | The status (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `GET /api/players`                          | viewer                  | `{"ok":true,"players":[<player>…]}` (with `address` and `hwid` for the owner, or every role with `server.log_addresses`; and `discord_id`, `discord_name` and `discord_verified` with them: a verified account's, else what the machine says, `""` for none)                                                                                                                                                                                                                                |
-| `POST /api/players/{slot}/kick`             | moderator               | `{"name":"<the player's name, checked>"}` → `{"ok":true,"lines":[…]}`, or `409 changed` when the slot holds another player                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /api/players/{slot}/ban`              | moderator               | `{"name":…,"duration":"1d","reason":"…"}` (no duration: for ever, which a moderator's ban cannot be: `400 failed`)                                                                                                                                                                                                                                                                                                                                                                          |
-| `POST /api/players/{slot}/mute`             | moderator               | `{"name":…,"minutes":10}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `POST /api/players/{slot}/unmute`           | moderator               | `{"name":…}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `POST /api/players/{slot}/tell`             | moderator               | `{"name":…,"text":"…"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `POST /api/players/{slot}/op`, `/deop`      | admin                   | `{"name":…}` ("OPs")                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /api/say`                             | moderator               | `{"text":"…"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `GET /api/rotation`                         | viewer                  | `{"ok":true,"index":0,"entries":[<entry>…],"next":<entry>}`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `PUT /api/rotation`                         | admin                   | `{"entries":["bloodgulch:ctf",…]}` → the rotation, or `400 rejected` with `"error":{…,"rejected":[{"index":1,"entry":"…","reason":"…"}]}` and nothing changed                                                                                                                                                                                                                                                                                                                               |
-| `POST /api/rotation/next`                   | moderator               | `{}`: `sv_map_next`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `POST /api/rotation/play`                   | moderator               | `{"map":"…","gametype":"…"}`: `sv_map` (`map` may be a whole rotation entry, `map:gametype+rule=value`, 255 characters at most, as the page sends one with rules; a map or gametype that cannot be played: `400 failed`)                                                                                                                                                                                                                                                                    |
-| `GET /api/gametypes`                        | viewer                  | `{"ok":true,"builtin":["slayer",…],"schema":{"fields":[<field>…]},"files":[{"name":…,"base":…,"description":…,"error":null}]}` (`builtin`: the Xbox's gametypes, then OpenCE's; a file that cannot be read has `base` and `description` empty and `error` saying why)                                                                                                                                                                                                                       |
-| `GET /api/gametypes/{name}`                 | viewer                  | `{"ok":true,"name":…,"text":"<the TOML>"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `PUT /api/gametypes/{name}`                 | admin                   | `{"text":"<TOML>"}` → `{"ok":true}`, or `400 invalid` with `line` and `message` (a name is `a`–`z`, `0`–`9`, `_` and `-`, 32 at most)                                                                                                                                                                                                                                                                                                                                                       |
-| `DELETE /api/gametypes/{name}`              | admin                   | `{"ok":true}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GET /api/maps`                             | viewer                  | `{"ok":true,"maps":[{"name":"bloodgulch","level":"levels\\test\\bloodgulch\\bloodgulch","kind":"xbox","title":"Blood Gulch"}…]}` (`kind`: `xbox`, `custom` or `mcc`; `title` is the map's display name, else its `name`)                                                                                                                                                                                                                                                                    |
-| `GET /api/bans`                             | admin                   | `{"ok":true,"bans":[{"n":0,"when":"2026-10-19 18:00:00","ip":"…","hwid":"…","discord_id":"…","discord_verified":true,"players":"…","reason":"…","until":<unix>\|null}…]}`                                                                                                                                                                                                                                                                                                                   |
-| `GET /api/vpn`                              | viewer                  | `{"ok":true,"policy":"link","fail":"open","lists":[{"master":"<url>","key_id":"…","serial":12,"generated":<unix>,"fetched":<unix>\|null,"ranges":30582,"error":""}…],"file":"<server.vpn_list>","allow_ranges":0,"block_ranges":0,"held":true,"refused":{"vpn_link_required":0,"vpn_blocked":0,"vpn_link_invalid":0,"vpn_link_too_new":0,"vpn_link_in_use":0}}` (`held`: a list is held, from a master or the file)                                                                         |
-| `POST /api/vpn/check`                       | moderator               | `{"ip":"203.0.113.5"}` → `{"ok":true,"listed":true,"by":"netlist"}` (`by`: `netlist`, `vpn_block.txt`, `vpn_allow.txt`, or `""`)                                                                                                                                                                                                                                                                                                                                                            |
-| `POST /api/bans`                            | admin                   | `{"ip":"203.0.113.5","hwid":"…","discord_id":"…","names":"…","duration":"1d","reason":"…"}` (`ip`, `hwid` or `discord_id` (a verified account's: up to 20 digits), or more than one; the rest may be left out: no duration is for ever) → `{"ok":true,"n":<the new ban's number in GET /api/bans>}`: `sv_ban_address`, a machine present of the address or the hardware id dropped; `400 schema` for an address that is not IPv4, a hardware id that is not hex, a duration that is not one |
-| `DELETE /api/bans/{n}`                      | admin                   | `{"ok":true}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GET /api/settings`                         | admin                   | `{"ok":true,"settings":[<setting>…]}`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `PUT /api/settings`                         | admin                   | `{"server.name":"…","server.max_players":16,"server.public":true,…}` (a value as JSON, a boolean, a number or a string, or its text: `"true"`, `"16"`; `null` empties it) → `{"ok":true,"applied":["server.name"],"errors":[{"name":…,"code":…,"message":…}]}`; each setting is changed or refused on its own                                                                                                                                                                               |
-| `POST /api/command`                         | the command's           | `{"line":"sv_status"}` (511 characters at most) → `{"ok":true,"lines":["…"]}`, or a refusal (`failed`, `forbidden`, `not_found`, `pinned`) with the command's `lines`                                                                                                                                                                                                                                                                                                                       |
-| `POST /api/stop`                            | owner                   | `{"after":"now\|game\|empty","notice":"…","restart":false}` (`notice` and `restart` may be left out) or `{"cancel":true}` → `{"ok":true,"lines":["…"]}`: `sv_stop` (`sv_restart` with `restart`) `after notice`, or `sv_stop cancel` (`400 failed` with no drain waiting); `400 schema` for another `after`                                                                                                                                                                                 |
-| `GET /api/log?after=<n>&limit=<m>`          | viewer                  | `{"ok":true,"lines":[{"n":12,"time":<ms>,"level":"info","cat":"game","text":"…"}…],"next":12,"missed":0}` (`limit` 1 to 1024, 256 by default; the chat's lines for admins only)                                                                                                                                                                                                                                                                                                             |
-| `GET /api/events?after=<seq>`               | viewer                  | `{"ok":true,"events":[<event>…],"next":<seq>,"missed":0}` (`player_joined` and `player_left` with `address` and `hwid` for the owner, or every role with `server.log_addresses`)                                                                                                                                                                                                                                                                                                            |
-| `GET /ws`                                   |                         | The RCON (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /`, `/app.js`, `/app.css`, `/icon.svg` | none                    | The page (`server.web_ui`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Method, path | Role | Body → answer |
+| --- | --- | --- |
+| `GET /healthz` | none | `200 {"state":"lobby"}` (or `loading`, `playing`, `postgame`) while the server hosts and its frames run; `503` with `{"state":"starting"}`, `{"state":"stalled"}` (no frame for a minute) or the other state otherwise |
+| `GET /metrics` | none (`server.metrics`) | Prometheus text |
+| `GET /api/status` | viewer | The status (below) |
+| `GET /api/players` | viewer | `{"ok":true,"players":[<player>…]}` (with `address` and `hwid` for the owner, or every role with `server.log_addresses`; and `discord_id`, `discord_name` and `discord_verified` with them: a verified account's, else what the machine says, `""` for none) |
+| `POST /api/players/{slot}/kick` | moderator | `{"name":"<the player's name, checked>"}` → `{"ok":true,"lines":[…]}`, or `409 changed` when the slot holds another player |
+| `POST /api/players/{slot}/ban` | moderator | `{"name":…,"duration":"1d","reason":"…"}` (no duration: for ever, which a moderator's ban cannot be: `400 failed`) |
+| `POST /api/players/{slot}/mute` | moderator | `{"name":…,"minutes":10}` |
+| `POST /api/players/{slot}/unmute` | moderator | `{"name":…}` |
+| `POST /api/players/{slot}/tell` | moderator | `{"name":…,"text":"…"}` |
+| `POST /api/players/{slot}/op`, `/deop` | admin | `{"name":…}` ("OPs") |
+| `POST /api/say` | moderator | `{"text":"…"}` |
+| `GET /api/rotation` | viewer | `{"ok":true,"index":0,"entries":[<entry>…],"next":<entry>}` |
+| `PUT /api/rotation` | admin | `{"entries":["bloodgulch:ctf",…]}` → the rotation, or `400 rejected` with `"error":{…,"rejected":[{"index":1,"entry":"…","reason":"…"}]}` and nothing changed |
+| `POST /api/rotation/next` | moderator | `{}`: `sv_map_next` |
+| `POST /api/rotation/play` | moderator | `{"map":"…","gametype":"…"}`: `sv_map` (`map` may be a whole rotation entry, `map:gametype+rule=value`, 255 characters at most, as the page sends one with rules; a map or gametype that cannot be played: `400 failed`) |
+| `GET /api/gametypes` | viewer | `{"ok":true,"builtin":["slayer",…],"schema":{"fields":[<field>…]},"files":[{"name":…,"base":…,"description":…,"error":null}]}` (`builtin`: the Xbox's gametypes, then OpenCE's; a file that cannot be read has `base` and `description` empty and `error` saying why) |
+| `GET /api/gametypes/{name}` | viewer | `{"ok":true,"name":…,"text":"<the TOML>"}` |
+| `PUT /api/gametypes/{name}` | admin | `{"text":"<TOML>"}` → `{"ok":true}`, or `400 invalid` with `line` and `message` (a name is `a`–`z`, `0`–`9`, `_` and `-`, 32 at most) |
+| `DELETE /api/gametypes/{name}` | admin | `{"ok":true}` |
+| `GET /api/maps` | viewer | `{"ok":true,"maps":[{"name":"bloodgulch","level":"levels\\test\\bloodgulch\\bloodgulch","kind":"xbox","title":"Blood Gulch"}…]}` (`kind`: `xbox`, `custom` or `mcc`; `title` is the map's display name, else its `name`) |
+| `GET /api/bans` | admin | `{"ok":true,"bans":[{"n":0,"when":"2026-10-19 18:00:00","ip":"…","hwid":"…","discord_id":"…","discord_verified":true,"players":"…","reason":"…","until":<unix>\|null}…]}` |
+| `GET /api/vpn` | viewer | `{"ok":true,"policy":"link","fail":"open","lists":[{"master":"<url>","key_id":"…","serial":12,"generated":<unix>,"fetched":<unix>\|null,"ranges":30582,"error":""}…],"file":"<server.vpn_list>","allow_ranges":0,"block_ranges":0,"held":true,"refused":{"vpn_link_required":0,"vpn_blocked":0,"vpn_link_invalid":0,"vpn_link_too_new":0,"vpn_link_in_use":0}}` (`held`: a list is held, from a master or the file) |
+| `POST /api/vpn/check` | moderator | `{"ip":"203.0.113.5"}` → `{"ok":true,"listed":true,"by":"netlist"}` (`by`: `netlist`, `vpn_block.txt`, `vpn_allow.txt`, or `""`) |
+| `POST /api/bans` | admin | `{"ip":"203.0.113.5","hwid":"…","discord_id":"…","names":"…","duration":"1d","reason":"…"}` (`ip`, `hwid` or `discord_id` (a verified account's: up to 20 digits), or more than one; the rest may be left out: no duration is for ever) → `{"ok":true,"n":<the new ban's number in GET /api/bans>}`: `sv_ban_address`, a machine present of the address or the hardware id dropped; `400 schema` for an address that is not IPv4, a hardware id that is not hex, a duration that is not one |
+| `DELETE /api/bans/{n}` | admin | `{"ok":true}` |
+| `GET /api/settings` | admin | `{"ok":true,"settings":[<setting>…]}` |
+| `PUT /api/settings` | admin | `{"server.name":"…","server.max_players":16,"server.public":true,…}` (a value as JSON, a boolean, a number or a string, or its text: `"true"`, `"16"`; `null` empties it) → `{"ok":true,"applied":["server.name"],"errors":[{"name":…,"code":…,"message":…}]}`; each setting is changed or refused on its own |
+| `POST /api/command` | the command's | `{"line":"sv_status"}` (511 characters at most) → `{"ok":true,"lines":["…"]}`, or a refusal (`failed`, `forbidden`, `not_found`, `pinned`) with the command's `lines` |
+| `POST /api/stop` | owner | `{"after":"now\|game\|empty","notice":"…","restart":false}` (`notice` and `restart` may be left out) or `{"cancel":true}` → `{"ok":true,"lines":["…"]}`: `sv_stop` (`sv_restart` with `restart`) `after notice`, or `sv_stop cancel` (`400 failed` with no drain waiting); `400 schema` for another `after` |
+| `GET /api/log?after=<n>&limit=<m>` | viewer | `{"ok":true,"lines":[{"n":12,"time":<ms>,"level":"info","cat":"game","text":"…"}…],"next":12,"missed":0}` (`limit` 1 to 1024, 256 by default; the chat's lines for admins only) |
+| `GET /api/events?after=<seq>` | viewer | `{"ok":true,"events":[<event>…],"next":<seq>,"missed":0}` (`player_joined` and `player_left` with `address` and `hwid` for the owner, or every role with `server.log_addresses`) |
+| `GET /ws` | | The RCON (below) |
+| `GET /`, `/app.js`, `/app.css`, `/icon.svg` | none | The page (`server.web_ui`) |
 
 `next` is the `after` of the next request: the last line's `n` (or event's
 `seq`) read. An `after` past the latest (as after a restart) reads from the
@@ -774,76 +754,19 @@ events) before they were asked for.
 ### The status
 
 ```json
-{
-  "ok": true,
-  "time": 1760900000123,
-  "name": "OpenCE Server",
-  "state": "playing",
-  "build": "build-206",
-  "network_version": 38,
-  "uptime": 3600,
-  "games_hosted": 4,
-  "map": "bloodgulch",
-  "level": "levels\\test\\bloodgulch\\bloodgulch",
-  "gametype": "ctf",
-  "variant": "CTF",
-  "teams": true,
-  "players": 5,
-  "max_players": 16,
-  "machines": 5,
-  "countdown": -1,
-  "game_seconds": 312,
-  "team_scores": [2, 1],
-  "listing": {
-    "online": true,
-    "public": true,
-    "password": false,
-    "invite": "halo://join/…"
-  },
-  "rotation": {
-    "index": 0,
-    "count": 3,
-    "next": {
-      "text": "sidewinder:team_slayer",
-      "map": "sidewinder",
-      "gametype": "team_slayer"
-    }
-  },
-  "frame_ms_max": 4.1,
-  "frame_ms_avg": 1.2,
-  "tick_ms_avg": 1.2,
-  "masters": [
-    {
-      "url": "https://master1.example.org",
-      "listed": true,
-      "probe": "ok",
-      "code": "",
-      "message": "",
-      "updated": 1760899990
-    }
-  ],
-  "update": { "available": false, "build": "" },
-  "drain": null,
-  "pid": 4021,
-  "started": 1760896400,
-  "instance": "eu-1",
-  "region": "eu",
-  "tunnel_port": 2302,
-  "publisher_key_id": "3f9a2c7d1e5b8a04",
-  "web_port": 8080,
-  "capabilities": [
-    "events",
-    "status",
-    "rotation",
-    "settings",
-    "bans",
-    "owner_web",
-    "ban_address",
-    "stop",
-    "event_addresses",
-    "identity"
-  ]
-}
+{"ok":true,"time":1760900000123,"name":"OpenCE Server","state":"playing",
+ "build":"build-206","network_version":38,"uptime":3600,"games_hosted":4,
+ "map":"bloodgulch","level":"levels\\test\\bloodgulch\\bloodgulch","gametype":"ctf","variant":"CTF","teams":true,
+ "players":5,"max_players":16,"machines":5,"countdown":-1,"game_seconds":312,"team_scores":[2,1],
+ "listing":{"online":true,"public":true,"password":false,"invite":"halo://join/…"},
+ "rotation":{"index":0,"count":3,"next":{"text":"sidewinder:team_slayer","map":"sidewinder","gametype":"team_slayer"}},
+ "frame_ms_max":4.1,"frame_ms_avg":1.2,"tick_ms_avg":1.2,
+ "masters":[{"url":"https://master1.example.org","listed":true,"probe":"ok","code":"","message":"","updated":1760899990}],
+ "update":{"available":false,"build":""},
+ "drain":null,
+ "pid":4021,"started":1760896400,"instance":"eu-1","region":"eu","tunnel_port":2302,
+ "publisher_key_id":"3f9a2c7d1e5b8a04","web_port":8080,
+ "capabilities":["events","status","rotation","settings","bans","owner_web","ban_address","stop","event_addresses","identity"]}
 ```
 
 `state` is `waiting` (the menus settling), `hosting` (making the game),
@@ -974,32 +897,32 @@ Every event has `seq` (rising, never reused while the server runs; a
 `status` event has the latest one's, a `log` event none: above), `time`
 (milliseconds since the epoch) and `event`:
 
-| Event                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server_started`                                       | `name, build, network_version, pid, started, instance, region, tunnel_port, publisher_key_id, web_port` (as the status's), `rotation[]` (the entries' texts)                                                                                                                                                                                                                                                                                  |
-| `lobby_opened`                                         | `map, gametype, variant` (the gametype's name as the game shows it), `teams, index` (the rotation's entry)                                                                                                                                                                                                                                                                                                                                    |
-| `countdown`                                            | `seconds` (-1: paused)                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `game_started`                                         | `map, gametype, variant, teams, team_scores[]` (team games), `players[]`                                                                                                                                                                                                                                                                                                                                                                      |
-| `game_ended`                                           | `map, gametype, variant, teams, reason` (`score`, `time`, `idle`, `empty`, `command`, `next`, `update`: a new network version's install, `vote`: the players' vote to end it), `duration` (seconds), `team_scores[]` (team games), `players[]`                                                                                                                                                                                                |
-| `postgame`                                             | `seconds`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `player_joined`                                        | `slot, name, team, machine`; `address, hwid, discord_id, discord_name, discord_verified` for the owner, or every role with `server.log_addresses`                                                                                                                                                                                                                                                                                             |
-| `join_refused`                                         | `name` (the machine's), `reason` (`vpn_link_required`, `vpn_blocked`, `vpn_link_invalid`, `vpn_link_too_new`, `vpn_link_in_use`, `address_full`); `address, hwid` as `player_joined`'s                                                                                                                                                                                                                                                        |
-| `player_left`                                          | `slot, name, reason` (`left`; `kicked` and `banned` when the server's `kick`, `ban` or `sv_ban_address` dropped the machine, `banned` for a speed hack's drop too, `afk` for a player away); `address, hwid` (as it joined) as `player_joined`'s                                                                                                                                                                                              |
-| `afk_kick`                                             | `players` (the machine's players' names), `seconds` (away)                                                                                                                                                                                                                                                                                                                                                                                    |
-| `coop_bsp_switch`                                      | `from, to` (the level's parts), `players[]` (the names of those who crossed)                                                                                                                                                                                                                                                                                                                                                                  |
-| `map_vote_started`                                     | `seconds`, `choices[]` (`{"map","gametype","index"}`: the rotation's entries)                                                                                                                                                                                                                                                                                                                                                                 |
-| `map_vote_ended`                                       | `map, gametype, index, votes` (the winner)                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `chat`                                                 | `channel` (`everyone`, `team`, `vehicle`), `slot, name, text` (admins only; the lines the host sends on, in the lobby and at the carnage report too)                                                                                                                                                                                                                                                                                          |
-| `kill`                                                 | `killer, victim` (slots; -1 for none), `weapon` (the killer's weapon's or the killing object's tag name, or null), `friendly_fire`                                                                                                                                                                                                                                                                                                            |
-| `score`                                                | `map, gametype, variant, teams, team_scores[]` (team games), `players[]` (once a second at most, on a change)                                                                                                                                                                                                                                                                                                                                 |
-| `kick`, `ban`, `unban`, `mute`, `unmute`, `op`, `deop` | `name, by, reason?, until?`                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `speed_hack`                                           | `machine, names, rate, ahead_ticks, action` (`kicked`, or `unverified`: its datagrams alone said so, and it stays)                                                                                                                                                                                                                                                                                                                            |
-| `map_share`                                            | `machine, map, state` (`asked`, `downloading` at each tenth, `downloaded` or `failed` once for each request), `progress` (0 to 100: a percentage already). An MCC package's download (`map` is its `mcc_maps\…` level) has `downloading` when its first bytes go and at each tenth of its files' bytes sent or already on the joiner's machine, then `downloaded` once the joiner has checked and installed it; it has no `asked` or `failed` |
-| `warning`                                              | `text` (a newer release, with `server.auto_update`)                                                                                                                                                                                                                                                                                                                                                                                           |
-| `reloaded`                                             | `rotation_changed, rejected[]` (`{"entry","reason"}` of each entry left out)                                                                                                                                                                                                                                                                                                                                                                  |
-| `master`                                               | `url, listed, probe, code, message`                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `drain`                                                | `after` (`now`, `game`, `empty`, `cancel`), `restart` (exit code 5), `notice` (empty for none)                                                                                                                                                                                                                                                                                                                                                |
-| `shutdown`                                             | `reason` (`quit`, `sv_stop`, `sv_restart`, `drained`: a drain's end, `signal <n>`, `update installed`, `nothing to play`, `debug.exit_after`), `code` (the exit code)                                                                                                                                                                                                                                                                         |
+| Event | Fields |
+| --- | --- |
+| `server_started` | `name, build, network_version, pid, started, instance, region, tunnel_port, publisher_key_id, web_port` (as the status's), `rotation[]` (the entries' texts) |
+| `lobby_opened` | `map, gametype, variant` (the gametype's name as the game shows it), `teams, index` (the rotation's entry) |
+| `countdown` | `seconds` (-1: paused) |
+| `game_started` | `map, gametype, variant, teams, team_scores[]` (team games), `players[]` |
+| `game_ended` | `map, gametype, variant, teams, reason` (`score`, `time`, `idle`, `empty`, `command`, `next`, `update`: a new network version's install, `vote`: the players' vote to end it), `duration` (seconds), `team_scores[]` (team games), `players[]` |
+| `postgame` | `seconds` |
+| `player_joined` | `slot, name, team, machine`; `address, hwid, discord_id, discord_name, discord_verified` for the owner, or every role with `server.log_addresses` |
+| `join_refused` | `name` (the machine's), `reason` (`vpn_link_required`, `vpn_blocked`, `vpn_link_invalid`, `vpn_link_too_new`, `vpn_link_in_use`, `address_full`); `address, hwid` as `player_joined`'s |
+| `player_left` | `slot, name, reason` (`left`; `kicked` and `banned` when the server's `kick`, `ban` or `sv_ban_address` dropped the machine, `banned` for a speed hack's drop too, `afk` for a player away); `address, hwid` (as it joined) as `player_joined`'s |
+| `afk_kick` | `players` (the machine's players' names), `seconds` (away) |
+| `coop_bsp_switch` | `from, to` (the level's parts), `players[]` (the names of those who crossed) |
+| `map_vote_started` | `seconds`, `choices[]` (`{"map","gametype","index"}`: the rotation's entries) |
+| `map_vote_ended` | `map, gametype, index, votes` (the winner) |
+| `chat` | `channel` (`everyone`, `team`, `vehicle`), `slot, name, text` (admins only; the lines the host sends on, in the lobby and at the carnage report too) |
+| `kill` | `killer, victim` (slots; -1 for none), `weapon` (the killer's weapon's or the killing object's tag name, or null), `friendly_fire` |
+| `score` | `map, gametype, variant, teams, team_scores[]` (team games), `players[]` (once a second at most, on a change) |
+| `kick`, `ban`, `unban`, `mute`, `unmute`, `op`, `deop` | `name, by, reason?, until?` |
+| `speed_hack` | `machine, names, rate, ahead_ticks, action` (`kicked`, or `unverified`: its datagrams alone said so, and it stays) |
+| `map_share` | `machine, map, state` (`asked`, `downloading` at each tenth, `downloaded` or `failed` once for each request), `progress` (0 to 100: a percentage already). An MCC package's download (`map` is its `mcc_maps\…` level) has `downloading` when its first bytes go and at each tenth of its files' bytes sent or already on the joiner's machine, then `downloaded` once the joiner has checked and installed it; it has no `asked` or `failed` |
+| `warning` | `text` (a newer release, with `server.auto_update`) |
+| `reloaded` | `rotation_changed, rejected[]` (`{"entry","reason"}` of each entry left out) |
+| `master` | `url, listed, probe, code, message` |
+| `drain` | `after` (`now`, `game`, `empty`, `cancel`), `restart` (exit code 5), `notice` (empty for none) |
+| `shutdown` | `reason` (`quit`, `sv_stop`, `sv_restart`, `drained`: a drain's end, `signal <n>`, `update installed`, `nothing to play`, `debug.exit_after`), `code` (the exit code) |
 
 Players in events are as in `/api/players` for the viewer role (no
 addresses), but for `player_joined` and `player_left`, which carry the
@@ -1182,17 +1105,17 @@ lists;
 
 ## Files
 
-| File                                                                                                                                                                                                       | What                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.toml`                                                                                                                                                                                              | Every setting (beside the executable; `HALO_CONFIG_FILE`, else `--config`, names another)                                                                                                                                                                                                                                                       |
-| `init.txt` (`server.init_file`)                                                                                                                                                                            | Commands run at the start, in the data root unless a full path                                                                                                                                                                                                                                                                                  |
-| `gametypes/<name>.toml`                                                                                                                                                                                    | Gametype files: the `gametypes` folder beside `config.toml` if there is one, else the data root's                                                                                                                                                                                                                                               |
-| `gametypes/<name>.gametype`                                                                                                                                                                                | Gametypes saved by a player's game (`file=<name>` in the rotation): the same `gametypes` folder                                                                                                                                                                                                                                                 |
-| `publisher.key`                                                                                                                                                                                            | The publisher key for the master servers (beside `config.toml`). On Windows, a server's `config.toml` and `publisher.key` are given an access list of their owner alone (the entries inherited for Administrators and SYSTEM taken out)                                                                                                         |
-| `masters.txt`                                                                                                                                                                                              | The master servers (`server.masters_file`: beside `config.toml`, else beside the executable); one that names none leaves the official masters, built in: the server publishes to each, checks addresses against all their netlists and takes passes any of them signed (`docs/master_protocol.md`)                                              |
-| `bans.txt`, `cheaters.txt`, `debug.txt`, `ops.txt`                                                                                                                                                         | In `paths.logs`, else the data root                                                                                                                                                                                                                                                                                                             |
-| `vpn_allow.txt`, `vpn_block.txt`, `netlist-<master key id>.bin`                                                                                                                                            | Beside `bans.txt`: ranges never refused as a VPN's, ranges refused besides, and the masters' netlists held ("VPNs and linked Discord accounts")                                                                                                                                                                                                 |
-| `status.json` (`server.status_file`)                                                                                                                                                                       | The status, written every 2 seconds                                                                                                                                                                                                                                                                                                             |
+| File | What |
+| --- | --- |
+| `config.toml` | Every setting (beside the executable; `HALO_CONFIG_FILE`, else `--config`, names another) |
+| `init.txt` (`server.init_file`) | Commands run at the start, in the data root unless a full path |
+| `gametypes/<name>.toml` | Gametype files: the `gametypes` folder beside `config.toml` if there is one, else the data root's |
+| `gametypes/<name>.gametype` | Gametypes saved by a player's game (`file=<name>` in the rotation): the same `gametypes` folder |
+| `publisher.key` | The publisher key for the master servers (beside `config.toml`). On Windows, a server's `config.toml` and `publisher.key` are given an access list of their owner alone (the entries inherited for Administrators and SYSTEM taken out) |
+| `masters.txt` | The master servers (`server.masters_file`: beside `config.toml`, else beside the executable); one that names none leaves the official masters, built in: the server publishes to each, checks addresses against all their netlists and takes passes any of them signed (`docs/master_protocol.md`) |
+| `bans.txt`, `cheaters.txt`, `debug.txt`, `ops.txt` | In `paths.logs`, else the data root |
+| `vpn_allow.txt`, `vpn_block.txt`, `netlist-<master key id>.bin` | Beside `bans.txt`: ranges never refused as a VPN's, ranges refused besides, and the masters' netlists held ("VPNs and linked Discord accounts") |
+| `status.json` (`server.status_file`) | The status, written every 2 seconds |
 | A password's file (`HALO_SERVER_WEB_PASSWORD_FILE`, `HALO_SERVER_WEB_OWNER_PASSWORD_FILE`, `HALO_SERVER_WEB_MODERATOR_PASSWORD_FILE`, `HALO_SERVER_WEB_VIEWER_PASSWORD_FILE`, `HALO_SERVER_PASSWORD_FILE`) | A container's secret: when the plain variable is not set, the file's first line (its CR and LF off) is the setting's value, which is then pinned as the plain variable's would be (`sv_set` and `PUT /api/settings` refuse it, `409 pinned`). Read once, at the start; a file that cannot be read is logged, and the setting is `config.toml`'s |
 
 ## Releases

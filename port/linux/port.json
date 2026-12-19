@@ -12,7 +12,10 @@
       "source/memory/texture_page.c",
       "source/memory/zlib/"
     ],
-    "defines": ["DEBUG", "xbox"],
+    "defines": [
+      "DEBUG",
+      "xbox"
+    ],
     "include_dirs": [
       "source",
       "source/main",
@@ -57,5 +60,10 @@
   },
   "game_sources": "port/linux/game",
   "platform_sources": "port/linux/src",
-  "libraries": ["SDL3", "m", "pthread", "dl"]
+  "libraries": [
+    "SDL3",
+    "m",
+    "pthread",
+    "dl"
+  ]
 }

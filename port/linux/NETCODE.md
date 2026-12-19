@@ -148,7 +148,6 @@ with ideas from VALORANT's netcode articles, keeping the 30 Hz tick:
   its choice. A player with no input for over 70 seconds (no button pressed
   or let go, no stick or trigger held) is hurt by every player, whatever
   either chose, until their next input.
-
 - **Host authoritative.** The host alone decides damage, deaths, spawns,
   pickups, scores and the game's objects; clients do not decide them but
   apply what the host sends.
@@ -280,11 +279,11 @@ Version 46 hosts report the map format in a previously reserved byte of
 the signed listing's stamp, regardless of the advertised version. Older
 clients skip that byte. It has no effect on joining or loading the map.
 
-| Host advertisement                                 | Version 46 client's join word                                    |
-| -------------------------------------------------- | ---------------------------------------------------------------- |
-| Bit 3 clear                                        | Advertised version with no feature bits                          |
-| Bit 3 (capabilities) alone, listing 43 to 45       | 45 with bit 14 for UTF-8 chat and bit 15 for enemy vehicle entry |
-| Bit 3 and either bit 4 (preview) or an explicit 46 | 46 with the same features and bit 13 for lobby status            |
+| Host advertisement | Version 46 client's join word |
+| --- | --- |
+| Bit 3 clear | Advertised version with no feature bits |
+| Bit 3 (capabilities) alone, listing 43 to 45 | 45 with bit 14 for UTF-8 chat and bit 15 for enemy vehicle entry |
+| Bit 3 and either bit 4 (preview) or an explicit 46 | 46 with the same features and bit 13 for lobby status |
 
 A 45 client ignores bit 4 and still joins with its 45 features. The host
 checks the version before recording each connection's features. A plain
@@ -560,7 +559,8 @@ can still play, without this exchange.
 
 Before joining a game in progress, a 46 client can ask the selected
 host for a page of up to eight players. Both the request
-(`_message_client_preview`, 126) and response (`_message_server_preview`, 127) are 254-byte datagrams including their headers. The request carries
+(`_message_client_preview`, 126) and response (`_message_server_preview`,
+127) are 254-byte datagrams including their headers. The request carries
 the host's advertised nonce, a random challenge and the page's first row.
 The client checks the source, nonce, challenge and requested page before
 using the reply. Looking at a page takes no player slot.
@@ -742,7 +742,7 @@ settings refuse before sending it, and the host refuses it again whatever
 the client knew, telling its machine why: a changed build gets no further.
 Links are found in the line's text (`chat_text_has_link`): a scheme, `www.`,
 an address of four numbers, or a name and a common top-level domain, its
-dots also written `(dot)`, `[dot]`, `{dot}`, `(.)`, `[.]` or `dot`, with
+dots also written `(dot)`, `[dot]`, `{dot}`, `(.)`, `[.]` or ` dot `, with
 spaces about them or not, or a dot with spaces both sides; a domain that is
 a word as well (`me`, `to`, `is`) counts only with a path, a port or another
 domain after it (`chat_link_domain`).
@@ -1204,7 +1204,6 @@ validation gates; native results do not establish browser compatibility.
 
    The messages are a kind of their own (the game's unused "data" message
    type), unreliable per tick, reliable for what must not be lost.
-
 3. (Done) Object identity (`port/linux/game/network_objects.c`): the
    game's units, vehicles, weapons and equipment are the host's, at the same
    datum index (identifier and all) on every machine, so a message names
@@ -1461,7 +1460,6 @@ Unity's Netcode for Entities, lightyear, netfox and the Ares source):
 
   A client's own players' units go to it every tick, their input never (it
   has its own).
-
 - **The round trip.** A client's input messages tell the host the latest
   host tick the client has had, which gives the host each client's round
   trip (smoothed as TCP smooths its own, once a message). The host keeps a
@@ -1645,13 +1643,13 @@ Calibration (on one 24-thread computer, with up to four games played at
 once, 60 seconds each, both ways round, on bloodgulch, beavercreek,
 hangemhigh, chillout, prisoner, ratrace, longest and carousel):
 
-| Builds                                     | Games | Result                                | Ticks apart                             |
-| ------------------------------------------ | ----- | ------------------------------------- | --------------------------------------- |
-| The Linux build against itself             | 64    | 63 pass (one copy crashed, an error)  | 0-13%, up to 42% with the frames uneven |
-| The Linux build against itself, `--events` | 12    | 12 pass                               | 7-36%                                   |
-| B's players 0.5% faster                    | 10    | 10 fail, at the first second compared | 77-88%                                  |
-| B's players 2% faster                      | 6     | 6 fail, at the first second compared  | 88-93%                                  |
-| B's gravity 0.5% or 2% stronger            | 14    | 14 pass                               | 25-38%                                  |
+| Builds | Games | Result | Ticks apart |
+| --- | --- | --- | --- |
+| The Linux build against itself | 64 | 63 pass (one copy crashed, an error) | 0-13%, up to 42% with the frames uneven |
+| The Linux build against itself, `--events` | 12 | 12 pass | 7-36% |
+| B's players 0.5% faster | 10 | 10 fail, at the first second compared | 77-88% |
+| B's players 2% faster | 6 | 6 fail, at the first second compared | 88-93% |
+| B's gravity 0.5% or 2% stronger | 14 | 14 pass | 25-38% |
 
 (B a build of the same sources with `movement_desired` or `global_gravity`
 scaled in `biped_update_physics`, a change made for the test.) A change to

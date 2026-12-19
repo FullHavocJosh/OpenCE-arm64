@@ -23,7 +23,8 @@ standard input.
 
 The **Tunnel port** (UDP, 2302 by default) is the one port players need.
 The **Web UI port** is the web page, its API and the remote console, on
-127.0.0.1 only. Its default is 8090, because PufferPanel itself listens on 8080. Each server on a node needs a tunnel port and a web port of its own
+127.0.0.1 only. Its default is 8090, because PufferPanel itself listens on
+8080. Each server on a node needs a tunnel port and a web port of its own
 (or a web port of 0, for none).
 
 ## Files

@@ -11,10 +11,10 @@ or music merely because they share its channel type.
 The pools in [halo_port_capacity.h](../../port/linux/include/halo_port_capacity.h)
 are ordered as mono 2D, mono 3D, stereo 22 kHz and stereo 44 kHz:
 
-| Platform      | Playing channels | Actual streams              |
-| ------------- | ---------------- | --------------------------- |
-| Windows/Linux | 24, 96, 32, 80   | 26, 104, 36, 86 (252 total) |
-| Android/web   | 16, 72, 24, 40   | 18, 78, 27, 44 (167 total)  |
+| Platform | Playing channels | Actual streams |
+| --- | --- | --- |
+| Windows/Linux | 24, 96, 32, 80 | 26, 104, 36, 86 (252 total) |
+| Android/web | 16, 72, 24, 40 | 18, 78, 27, 44 (167 total) |
 
 These are allocation limits, not a measured mixer performance guarantee.
 In OpenCE, stopping a stream synchronously cancels its packets; the short
